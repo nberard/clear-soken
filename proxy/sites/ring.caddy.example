@@ -1,0 +1,29 @@
+# --- Le Cercle RPG (jeu perso sur mes proches et leurs signes, ring/) ---
+# Activé par : make ring-proxy (copie ce fichier en sites/ring.caddy)
+# Variables dans proxy/.env : RING_HOST, RING_AUTH_USER, RING_AUTH_HASH, RING_DIR
+# Page statique, sans données : le jeu les lit depuis une URL de Google Sheet partagé ou des fichiers choisis
+# dans le navigateur (CSV, JSON, XLSX), et les garde dans ce navigateur. Rien n'est stocké sur le serveur.
+{$RING_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Cache-Control "private, no-store"
+	}
+	log {
+		output discard
+	}
+
+	# Tout le site (page et données) est derrière un mot de passe
+	basic_auth {
+		{$RING_AUTH_USER} {$RING_AUTH_HASH}
+	}
+
+	root * /srv/ring
+	file_server {
+		hide .gitignore *.md
+	}
+}

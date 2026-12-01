@@ -1,0 +1,147 @@
+{
+ "date": "exemple",
+ "persons": [
+  [
+   "Moi",
+   "15/01/1990",
+   "08:00",
+   "Capricorne",
+   "Balance",
+   "Masculin",
+   ""
+  ],
+  [
+   "Alix",
+   "03/04/1991",
+   "",
+   "Bélier",
+   "",
+   "Féminin",
+   "ami"
+  ],
+  [
+   "Bérénice",
+   "22/07/1960",
+   "07:30",
+   "Cancer",
+   "Lion",
+   "Féminin",
+   "famille/mère"
+  ],
+  [
+   "Corentin",
+   "12/10/1988",
+   "",
+   "Balance",
+   "Gémeaux",
+   "Masculin",
+   "ami"
+  ],
+  [
+   "Dana",
+   "",
+   "",
+   "Poissons",
+   "",
+   "Féminin",
+   "ex"
+  ],
+  [
+   "Élio",
+   "05/12/2019",
+   "",
+   "Sagittaire",
+   "",
+   "Masculin",
+   "famille/neveu"
+  ]
+ ],
+ "cercle": {
+  "Bélier": [
+   0,
+   0,
+   1,
+   0
+  ],
+  "Cancer": [
+   0,
+   0,
+   1,
+   0
+  ],
+  "Balance": [
+   1,
+   1,
+   0,
+   0
+  ],
+  "Poissons": [
+   0,
+   0,
+   1,
+   0
+  ],
+  "Sagittaire": [
+   1,
+   0,
+   0,
+   0
+  ],
+  "Capricorne": [
+   1,
+   0,
+   0,
+   0
+  ]
+ },
+ "events": [
+  [
+   "1990-01-15",
+   "",
+   "vie",
+   "naissance",
+   "moi",
+   "public"
+  ],
+  [
+   "2008-09",
+   "2011-06",
+   "études",
+   "licence",
+   "moi",
+   "public"
+  ],
+  [
+   "2012-05-12",
+   "",
+   "vie",
+   "Mariage Alix",
+   "",
+   "public"
+  ],
+  [
+   "2015-03",
+   "2017-08",
+   "amour",
+   "relation",
+   "Dana",
+   "perso"
+  ],
+  [
+   "2019-12-05",
+   "",
+   "vie",
+   "naissance",
+   "Élio",
+   "public"
+  ],
+  [
+   "2023-06-10",
+   "2023-06-12",
+   "vie",
+   "week-end avec Corentin",
+   "",
+   "public"
+  ]
+ ]
+}

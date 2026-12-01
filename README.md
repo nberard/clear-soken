@@ -323,6 +323,33 @@ Google.
 
 Tests : `cd ref && python3 -m unittest test_server`.
 
+## À côté : Le Cercle RPG (`ring/`, perso)
+
+Projet séparé, sans lien avec l'appli patients : un petit jeu rétro (4 couleurs CGA) où mes proches sont des
+personnages placés sur la roue du zodiaque, près de la maison de leur signe. Sur chaque fiche, j'associe des traits
+(qui font varier 4 stats) et des profils **supposés** (neurotypique, TSA, TDAH, HPI, hypersensible, borderline,
+bipolaire…), avec une note et les souvenirs communs tirés de ma chronologie. Ce sont des hypothèses de jeu, pas des
+diagnostics. Servi sur `https://ring.touplitoui.me` derrière un mot de passe : une page statique (`ring/index.html`),
+sans serveur.
+
+**Données.** Le serveur ne stocke rien : au lancement, le jeu demande une **URL de Google Sheet** (« signes astro »
+pour les personnes et l'onglet Cercle, « Chronologie » en option), ou des **fichiers** CSV, TSV, JSON ou XLSX. Chaque
+onglet est reconnu par ses en-têtes (1re colonne « Qui », « Signe Astro », ou colonnes « debut » et « libelle »). La
+feuille doit être partagée « Tous les utilisateurs disposant du lien » : n'importe qui ayant l'adresse peut alors la lire.
+Les lignes santé, traitement, substance, soin et « sensible » de la chronologie ne sont jamais chargées. Les données
+lues restent dans le navigateur (localStorage) ; « Charger… » → « Effacer les données de ce navigateur » les retire.
+Format JSON accepté : voir `ring/data.example.json` (aussi le bouton « Essayer avec l'exemple fictif »).
+
+**Sauvegarde.** Les associations restent dans le navigateur (localStorage). Pour changer d'appareil : Grimoire →
+Sauvegarde → « Copier la sauvegarde », puis « Importer » sur l'autre appareil.
+
+### Mise en place (une fois)
+
+1. **DNS** : enregistrement **A** `ring.touplitoui.me` vers l'IP du serveur.
+2. **Mot de passe** : dans `proxy/.env`, `RING_HOST`, `RING_AUTH_USER` et `RING_AUTH_HASH` (voir `proxy/.env.example`).
+3. `git pull && make ring-proxy` : vérifie la config puis recrée Caddy, qui monte le dossier `ring/` du dépôt
+   (`RING_DIR` dans `proxy/.env` pour en servir un autre). Mise à jour du jeu ensuite : un simple `git pull`.
+
 ## Ma sortie (`/sortie/`)
 
 Préparer une sortie de clinique, d'une semaine thérapeutique à plusieurs mois, **avec l'équipe soignante** :
