@@ -1,0 +1,32 @@
+# Le Cercle RPG (`ring/`)
+
+Jeu perso, servi sur `https://ring.touplitoui.me` derrière un mot de passe. Voir la section « Le Cercle RPG » du
+README principal pour la mise en place.
+
+- `index.html` : tout le jeu (carte canvas 320×200, fiches, grimoire, écran de chargement). Seules dépendances : les
+  polices Google et, uniquement pour un fichier XLSX, SheetJS chargé depuis cdnjs.
+- `data.example.json` : personnages fictifs (bouton « Essayer avec l'exemple fictif »).
+- Aucune vraie donnée dans ce dossier (`data.json` est ignoré par git par sécurité).
+
+## Entrées acceptées
+
+- **URL de Google Sheet** partagé par lien : le jeu lit en CSV les onglets `Perso`, `Cercle`, `Chronologie` (et celui
+  du `gid` de l'URL) via `docs.google.com/…/gviz/tq?tqx=out:csv`.
+- **Fichiers** CSV / TSV / point-virgule, JSON, XLSX / ODS (tous les onglets).
+
+Chaque tableau est reconnu par sa ligne d'en-tête :
+
+| Tableau | Reconnu par | Colonnes lues |
+|---|---|---|
+| personnes | 1re colonne « Qui » | Qui, date de naissance, heure, signe, ascendant, sexe, type de relation |
+| cercle | 1re colonne « Signe Astro » | signe, connexions signe ♂, ascendant ♂, signe ♀, ascendant ♀ |
+| chronologie | colonnes « debut » et « libelle » | debut, fin, type, libelle, personne, visibilite |
+
+JSON : soit `{"persons": [...], "cercle": {...}, "events": [...]}` (voir `data.example.json`), soit un tableau de
+lignes avec en-tête, soit un tableau d'objets.
+
+Un souvenir est relié à un perso par la colonne `personne`, ou si son prénom apparaît dans le libellé. Le jeu écarte
+toujours les types santé, traitement, substance, soin et la visibilité « sensible » (y compris la visibilité par défaut
+du type, comme dans l'onglet Aide de « Chronologie »).
+
+Tester en local : `cd ring && python3 -m http.server 8000` puis http://localhost:8000.

@@ -3,7 +3,7 @@ IMAGE  ?= ghcr.io/nberard/clear-soken
 TAG    ?= latest
 export TAG
 
-.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
+.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup ring-proxy centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
 
 dev-api:          ## API Rust sur :8080
 	cd backend && cargo run
@@ -231,6 +231,15 @@ ref-logs:
 ref-backup:       ## copie les références dans ref/backups/refs-AAAA-MM-JJ.json
 	@mkdir -p ref/backups
 	docker cp ref:/data/refs.json ref/backups/refs-$$(date +%F).json && echo "-> ref/backups/refs-$$(date +%F).json"
+
+# --- Le Cercle RPG (jeu perso, ring/), voir README ---
+ring-proxy:       ## active https://$$RING_HOST (mot de passe RING_AUTH_USER / RING_AUTH_HASH dans proxy/.env)
+	@grep -Eq '^RING_AUTH_HASH=.?\$$2[aby]\$$' proxy/.env || { \
+	  echo "Ajoute RING_HOST, RING_AUTH_USER et RING_AUTH_HASH dans proxy/.env (voir proxy/.env.example)"; exit 1; }
+	cp proxy/sites/ring.caddy.example proxy/sites/ring.caddy
+	$(MAKE) proxy-check || { rm -f proxy/sites/ring.caddy; echo "-> config ring retirée, Caddy inchangé"; exit 1; }
+	$(MAKE) proxy
+
 
 # --- Secours : construire sur le PC et publier sur ghcr.io (d'habitude, GitHub Actions s'en charge) ---
 push:

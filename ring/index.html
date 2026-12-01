@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Cercle RPG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: jeu perso, ludique mais respectueux — des hypothèses, pas des verdicts
+   IDEA: une carte de RPG CGA 4 couleurs, la roue du zodiaque devient un monde de 12 hameaux
+   PICTURE: le canvas pixel (320x200) où chaque proche est un sprite près de la maison de son signe
+   COLOUR and TYPE: CGA palette 1 — noir, cyan, magenta, blanc ; Press Start 2P + VT323
+   LAYOUT: carte en haut/à gauche, fiche perso en fenêtre RPG à droite, grimoire (liste + filtres) dessous */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--c:#55ffff;--m:#ff55ff;--d:#0a2a2a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.25 "VT323",ui-monospace,monospace;overflow-x:clip}
+h1,h2,h3,.px{font-family:"Press Start 2P",monospace;font-weight:400}
+h1{font-size:clamp(16px,3vw,24px);margin:0;line-height:1.3;color:var(--c)}
+h1 b{color:var(--m);font-weight:400}
+h2{font-size:13px;margin:0 0 10px;color:var(--c)}
+h3{font-size:10px;margin:14px 0 6px;color:var(--m)}
+.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:14px max(3vw,12px) 10px}
+.src{color:var(--c);font-size:18px}
+.game{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;padding:0 max(3vw,12px) 14px;max-width:1300px;margin:0 auto;align-items:start}
+@media(min-width:821px){.map{position:sticky;top:8px}}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}}
+.win{border:4px double var(--ink);padding:12px;background:#000;position:relative}
+.map{padding:6px}
+canvas{display:block;width:100%;aspect-ratio:320/200;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;outline:none}
+canvas:focus-visible{box-shadow:0 0 0 3px var(--m)}
+.hint{font-size:17px;color:var(--c);margin:6px 4px 0}
+button,input,textarea{font:inherit;color:var(--ink);background:#000;border:2px solid var(--ink);border-radius:0}
+button{min-height:44px;padding:4px 12px;cursor:pointer}
+button:hover{background:var(--d)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--m);outline-offset:1px}
+input,textarea{font-size:20px;padding:6px 8px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:2px 10px;font-size:19px;border-color:#666;color:#bbb}
+.chip.on{border-color:var(--c);color:#000;background:var(--c)}
+.chip.p1{border-color:var(--m);color:var(--m);border-style:dashed}
+.chip.p2{border-color:var(--m);background:var(--m);color:#000}
+.sheet .who{display:flex;gap:12px;align-items:center}
+.sheet canvas.face{width:56px;height:72px;aspect-ratio:auto;border:2px solid var(--c);flex:none;cursor:default}
+.who .n{font-family:"Press Start 2P";font-size:15px;line-height:1.4}
+.meta{color:var(--c)}
+.stat{display:grid;grid-template-columns:5.5em 1fr 1.5em;gap:8px;align-items:center}
+.bar{height:12px;border:2px solid var(--ink);display:flex}
+.bar i{display:block;height:100%;background:var(--m)}
+.mem{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.mem li{display:grid;grid-template-columns:6.2em 1fr;gap:8px;border-bottom:1px dotted #444;padding:2px 0}
+.mem time{color:var(--c);white-space:nowrap}
+.empty{color:#aaa}
+.grim{max-width:1300px;margin:0 auto;padding:0 max(3vw,12px) 28px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:10px}
+.list button{text-align:left;display:flex;justify-content:space-between;gap:8px;border-color:#555}
+.list button .s{color:var(--c)}
+.list button.dim{opacity:.35}
+.list button.sel{border-color:var(--m)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+details{margin-top:12px}summary{cursor:pointer;color:var(--c)}
+.small{font-size:17px;color:#aaa}
+.ldr{max-width:1300px;margin:0 auto 14px;padding:0 max(3vw,12px)}.ldr label{display:block;margin:10px 0 4px;color:var(--c)}.ldr.drop .win{border-color:var(--m)}
+input[type=file]{border-style:dashed;padding:10px}
+.add{display:flex;gap:6px;margin-top:6px}.add input{flex:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>LE CERCLE <b>RPG</b></h1>
+  <div class="tools">
+    <span class="src" id="src">Chargement des données…</span>
+    <button id="reload">Charger…</button>
+  </div>
+</header>
+
+<section class="ldr" id="loader" aria-label="Charger les données">
+  <div class="win">
+    <h2>NOUVELLE PARTIE</h2>
+    <p>Donne au jeu tes feuilles : celle des personnes (1re colonne « Qui », plus l'onglet Cercle si tu l'as) et, en option, ta chronologie.</p>
+    <label for="u1">URL du Google Sheet des personnes (ex. « signes astro »)</label>
+    <input id="u1" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+    <label for="u2">URL du Google Sheet chronologie (facultatif)</label>
+    <input id="u2" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+    <div class="tools" style="margin-top:10px"><button id="ldgo">Charger les feuilles</button></div>
+    <p class="small">La feuille doit être partagée « Tous les utilisateurs disposant du lien » (lecture). Le jeu lit les onglets Perso, Cercle et Chronologie, ou celui de l'URL.</p>
+    <p style="margin:14px 0 6px">Ou des fichiers : CSV, TSV, JSON, XLSX (plusieurs à la fois, ou glisse-les ici).</p>
+    <input id="ldf" type="file" multiple accept=".csv,.tsv,.txt,.json,.xlsx,.xls,.ods">
+    <div class="tools" style="margin-top:10px"><button id="ldex">Essayer avec l'exemple fictif</button><button id="ldclear">Effacer les données de ce navigateur</button></div>
+    <p class="hint" id="ldst" aria-live="polite"></p>
+  </div>
+</section>
+
+<main class="game">
+  <section class="win map" aria-label="Carte du cercle">
+    <canvas id="cv" width="320" height="200" tabindex="0" aria-label="Carte : la roue du zodiaque, chaque proche près de la maison de son signe"></canvas>
+    <p class="hint">Flèches ou ZQSD pour bouger, Entrée pour parler · ou touche un perso.</p>
+  </section>
+  <section class="win sheet" id="sheet" aria-live="polite">
+    <h2>FICHE PERSO</h2>
+    <p class="empty">Approche quelqu'un sur la carte, ou choisis un nom dans le grimoire, pour lui associer des traits et des profils supposés.</p>
+  </section>
+</main>
+
+<section class="grim">
+  <div class="win">
+    <h2>GRIMOIRE</h2>
+    <div class="add" style="margin:0 0 10px"><input id="q" placeholder="Chercher un nom, un signe…" aria-label="Chercher"></div>
+    <div class="row" id="filters"></div>
+    <div class="list" id="list"></div>
+    <details>
+      <summary>Sauvegarde</summary>
+      <p class="small" id="savest">Associations gardées dans ce navigateur.</p>
+      <div class="tools"><button id="copy">Copier la sauvegarde</button><button id="imp">Importer le texte collé</button></div>
+      <textarea id="impt" rows="3" placeholder="Colle ici une sauvegarde (JSON)" style="margin-top:8px"></textarea>
+    </details>
+    <p class="small">Jeu personnel : les profils sont des hypothèses que tu poses, pas des diagnostics. Les lignes santé, traitement, substance, soin et « sensible » de la chronologie ne sont jamais chargées ; les données restent dans ce navigateur.</p>
+  </div>
+</section>
+
+<script>
+{
+let PERSONS=[];
+let CERCLE={};
+let EVENTS=[];
+
+const SIGNS=["Bélier","Taureau","Gémeaux","Cancer","Lion","Vierge","Balance","Scorpion","Sagittaire","Capricorne","Verseau","Poissons"];
+const AB=["BEL","TAU","GEM","CAN","LIO","VIE","BAL","SCO","SAG","CAP","VER","POI"];
+const ELEM={Bélier:"feu",Lion:"feu",Sagittaire:"feu",Taureau:"terre",Vierge:"terre",Capricorne:"terre",Gémeaux:"air",Balance:"air",Verseau:"air",Cancer:"eau",Scorpion:"eau",Poissons:"eau"};
+const PROFS=[["NT","Neurotypique"],["TSA","TSA"],["TDAH","TDAH"],["HPI","HPI"],["HS","Hypersensible"],["TPL","Borderline"],["BP","Bipolaire"],["ANX","Anxieux"],["DYS","Dys"],["?","Mystère"]];
+const TRAITS={sociable:{S:2},timide:{S:-1},"drôle":{S:1},franc:{S:1},"organisé":{F:2},chaotique:{F:-1},curieux:{F:1},"rêveur":{F:-1},"têtu":{F:1},empathique:{C:2},protecteur:{C:1},loyal:{C:1},rancunier:{C:-1},anxieux:{C:-1},impulsif:{E:2},calme:{E:-1},"créatif":{E:1},"énergique":{E:2}};
+const STATS=[["S","Social"],["F","Focus"],["C","Cœur"],["E","Énergie"]];
+const CLS={famille:"Clan",ami:"Compagnon",ex:"Ancien lien"};
+const K={k:"#000",c:"#55ffff",m:"#ff55ff",w:"#fff",d:"#0a2a2a"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+const hash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h};
+
+/* ---------- state ---------- */
+let state={};try{state=JSON.parse(localStorage.getItem("ring-rpg")||"{}")}catch{}
+let dbRef=null,saveT=null,people=[],sel=null,filter=null,query="";
+const st=n=>state[n]||(state[n]={t:[],p:{},n:""});
+function save(){try{localStorage.setItem("ring-rpg",JSON.stringify(state))}catch{}
+  if(dbRef){clearTimeout(saveT);saveT=setTimeout(()=>{dbRef.set({assoc:state,at:Date.now()}).catch(()=>{})},900)}}
+
+/* ---------- data shaping ---------- */
+const DEFVIS={amour:"sensible","santé":"sensible",traitement:"sensible",substance:"sensible",soin:"sensible","amitié":"perso",famille:"perso",ressenti:"perso",animal:"perso",sport:"perso"};
+const BAN=new Set(["santé","traitement","substance","soin"]);
+function cleanEvents(rows){return rows.filter(r=>r&&r[0]).map(r=>[r[0],r[1]||"",norm(r[2])==="sante"?"santé":(r[2]||""),r[3]||"",r[4]||"",r[5]||""]).filter(r=>{const vis=(r[5]||DEFVIS[r[2]]||"public").trim();return !BAN.has(r[2])&&vis!=="sensible"})}
+function build(){
+  const evs=cleanEvents(EVENTS);
+  people=PERSONS.filter(r=>r&&r[0]).map(r=>{const name=String(r[0]).trim();const nn=norm(name);
+    const re=new RegExp("(^|[^a-z])"+nn.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^a-z])");
+    const mem=evs.filter(e=>{const p=norm(e[4]);if(p)return p===nn;if(nn==="moi")return /^(travail|etudes|lieu)$/.test(norm(e[2]))||/^(vacances|voyage) (portugal|corse|birmanie)/.test(norm(e[3]));return re.test(norm(e[3]))}).sort((a,b)=>a[0]<b[0]?-1:1);
+    const [d,m,y]=String(r[1]||"").split("/");const age=y?Math.floor((Date.now()-new Date(+y,(+m||1)-1,+d||1))/31557600000):null;
+    return{name,birth:r[1]||"",hour:r[2]||"",sign:String(r[3]||"").trim(),asc:String(r[4]||"").trim(),sex:r[5]||"",rel:r[6]||"",age,mem,h:hash(name)}});
+  layout();renderList();renderFilters();if(sel)openSheet(people.find(p=>p.name===sel.name)||null)}
+
+/* ---------- map layout ---------- */
+const W=320,H=200,CX=160,CY=102;
+const houses=SIGNS.map((s,i)=>{const a=Math.PI+i*Math.PI/6;return{s,i,x:Math.round(CX+138*Math.cos(a)),y:Math.round(CY-84*Math.sin(a)),a}});
+function layout(){const by={};for(const p of people){if(p.name==="Moi")continue;(by[p.sign]||(by[p.sign]=[])).push(p)}
+  for(const h of houses){const g=by[h.s]||[];const bx=CX+100*Math.cos(h.a),by2=CY-58*Math.sin(h.a);const cols=g.length>4?3:2;
+    g.forEach((p,k)=>{const c=k%cols,r=Math.floor(k/cols),rows=Math.ceil(g.length/cols);p.x=Math.round(bx+(c-(cols-1)/2)*10);p.y=Math.round(by2+(r-(rows-1)/2)*12)})}
+  for(const p of people)if(p.x==null){p.x=CX;p.y=CY}}
+const hero={x:CX,y:CY};
+
+/* ---------- drawing ---------- */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x|0,y|0,w,h)};
+const bodyCol=e=>e==="feu"?K.m:e==="eau"?K.c:K.w;
+function sprite(g,x,y,p,bob,me){x=Math.round(x-3);y=Math.round(y-4-bob);const e=ELEM[p.sign]||"air";const hair=(p.h>>3)%2?K.m:K.c;const b=me?K.m:bodyCol(e);const f=p.sex==="Féminin";
+  const r=(a,b2,w,h,c)=>{g.fillStyle=c;g.fillRect(x+a,y+b2,w,h)};
+  r(1,0,5,1,hair);r(1,1,5,2,K.w);r(2,2,1,1,K.k);r(4,2,1,1,K.k);if(f){r(1,1,1,3,hair);r(5,1,1,3,hair)}else if((p.h>>5)%2)r(1,1,1,1,hair),r(5,1,1,1,hair);
+  if(e==="terre"){for(let j=3;j<7;j++)for(let i=1;i<6;i++)r(i,j,1,1,(i+j)%2?K.c:K.m)}else r(1,3,5,4,b);
+  r(0,3+(bob?1:0),1,2,K.w);r(6,3+(bob?0:1),1,2,K.w);r(2,7,1,2,K.c);r(4,7,1,2,K.c);
+  const ps=Object.values((state[p.name]||{}).p||{});if(ps.length){const two=ps.includes(2);r(2,-6,3,5,K.w);r(3,-5,1,two?2:1,K.k);r(3,two?-2:-3,1,1,K.k);if(!two)r(4,-5,1,1,K.k)}}
+function match(p){if(filter){const s=state[p.name];if(filter==="none"){if(s&&Object.keys(s.p).length)return false}else if(!s||!s.p[filter])return false}
+  if(query){const q=norm(query);if(!norm(p.name+" "+p.sign+" "+p.asc+" "+p.rel).includes(q))return false}return true}
+let tick=0,near=null;const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function draw(){R(0,0,W,H,K.k);
+  for(let y=2;y<H;y+=6)for(let x=(y*7)%12;x<W;x+=12)R(x,y,1,1,K.d);
+  for(let t=0;t<120;t++){const a=t/120*Math.PI*2;R(CX+138*Math.cos(a),CY-84*Math.sin(a),1,1,t%2?K.m:K.d)}
+  for(let t=0;t<12;t++){const a=Math.PI+t*Math.PI/6+Math.PI/12;for(let r=0;r<1;r+=.08)R(CX+(30+r*120)*Math.cos(a),CY-(18+r*72)*Math.sin(a),1,1,K.d)}
+  ctx.font='8px "Press Start 2P"';ctx.textAlign="center";ctx.textBaseline="top";
+  for(const h of houses){const e=ELEM[h.s];const col=e==="feu"?K.m:e==="eau"?K.c:K.w;
+    for(let j=0;j<5;j++)R(h.x-2-j,h.y-9+j,5+2*j,1,col);R(h.x-6,h.y-4,13,7,K.w);R(h.x-1,h.y-1,3,4,K.k);
+    if(e==="terre")for(let j=0;j<5;j++)for(let i=-2-j;i<3+j;i+=2)R(h.x+i+(j%2),h.y-9+j,1,1,K.m);
+    ctx.fillStyle=col;const ty=h.y<CY?h.y-19:h.y+6;ctx.fillText(AB[h.i],h.x,ty)}
+  R(CX-9,CY-1,19,3,K.d);
+  near=null;let nd=14;
+  for(const p of people){if(p.name==="Moi")continue;const d=Math.hypot(p.x-hero.x,p.y-hero.y);if(d<nd){nd=d;near=p}}
+  for(const p of people){if(p.name==="Moi")continue;ctx.globalAlpha=match(p)?1:.22;const bob=RM?0:((tick+p.h)%2);sprite(ctx,p.x,p.y,p,bob);
+    if(sel&&sel.name===p.name){R(p.x-6,p.y-7,2,1,K.m);R(p.x-6,p.y-7,1,2,K.m);R(p.x+5,p.y+6,2,1,K.m);R(p.x+6,p.y+5,1,2,K.m)}}
+  ctx.globalAlpha=1;const me=people.find(p=>p.name==="Moi");if(me)sprite(ctx,hero.x,hero.y,me,0,true);
+  if(near){const b=RM?0:tick%2;R(near.x-2,near.y-15-b,5,1,K.w);R(near.x-1,near.y-14-b,3,1,K.w);R(near.x,near.y-13-b,1,1,K.w)}}
+setInterval(()=>{tick++;draw()},450);
+
+/* ---------- input ---------- */
+const keys={};
+addEventListener("keydown",e=>{if(/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+  if(["arrowup","arrowdown","arrowleft","arrowright","z","q","s","d","w","a"].includes(k)){keys[k]=1;if(e.target===cv)e.preventDefault()}
+  if((k==="enter"||k===" ")&&e.target===cv){e.preventDefault();if(near)openSheet(near)}});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=0});
+(function loop(){const dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.q||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.z||keys.w?1:0);
+  if(dx||dy){hero.x=Math.max(4,Math.min(W-4,hero.x+dx*1.5));hero.y=Math.max(8,Math.min(H-6,hero.y+dy*1.5));draw()}requestAnimationFrame(loop)})();
+cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;let best=null,bd=9;
+  for(const p of people){if(p.name==="Moi")continue;const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p}}
+  if(Math.hypot(hero.x-x,hero.y-y)<7)best=people.find(p=>p.name==="Moi");
+  if(best){if(best.name!=="Moi"){hero.x=best.x+(best.x<CX?9:-9);hero.y=best.y}openSheet(best)}else{hero.x=x;hero.y=y}draw()});
+
+/* ---------- sheet ---------- */
+const sheet=document.getElementById("sheet");
+function stats(p){const s=st(p.name);const o={S:3,F:3,C:3,E:3};for(const t of s.t){const d=TRAITS[t];if(d)for(const k in d)o[k]+=d[k]}for(const k in o)o[k]=Math.max(0,Math.min(8,o[k]));return o}
+function openSheet(p){sel=p;if(!p){sheet.innerHTML='<h2>FICHE PERSO</h2><p class="empty">Aucune personne sélectionnée.</p>';return}
+  const s=st(p.name),e=ELEM[p.sign]||"?",[g0,g1]=String(p.rel).split("/"),o=stats(p),ce=CERCLE[p.sign];
+  const custom=s.t.filter(t=>!TRAITS[t]);
+  sheet.innerHTML=`<h2>FICHE PERSO</h2>
+  <div class="who"><canvas class="face" width="7" height="9" id="face"></canvas><div><div class="n">${esc(p.name)}</div>
+  <div class="meta">Nv ${p.age??"??"} · ${esc(p.name==="Moi"?"Héros":(CLS[g0]||g0||"?"))}${g1?" · "+esc(g1):""}</div>
+  <div>${esc(p.sign||"?")}${p.asc?" ascendant "+esc(p.asc):""} · élément ${esc(e)}</div></div></div>
+  <h3>STATS</h3>${STATS.map(([k,l])=>`<div class="stat"><span>${l}</span><span class="bar"><i style="width:${o[k]/8*100}%"></i></span><span>${o[k]}</span></div>`).join("")}
+  <h3>PROFILS SUPPOSÉS</h3><p class="small" style="margin:0 0 6px">1 clic = supposé (?), 2 = affirmé (!), 3 = retirer</p>
+  <div class="row">${PROFS.map(([k,l])=>`<button class="chip ${s.p[k]===2?"p2":s.p[k]===1?"p1":""}" data-p="${k}">${l}${s.p[k]===1?" ?":s.p[k]===2?" !":""}</button>`).join("")}</div>
+  <h3>TRAITS</h3><div class="row">${[...Object.keys(TRAITS),...custom].map(t=>`<button class="chip ${s.t.includes(t)?"on":""}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+  <form class="add" id="addt"><input id="newt" placeholder="Ajouter un trait" aria-label="Nouveau trait" maxlength="24"><button>+</button></form>
+  <h3>JOURNAL</h3><textarea id="note" rows="2" placeholder="Une note sur ce perso">${esc(s.n)}</textarea>
+  <h3>SOUVENIRS (${p.mem.length})</h3>${p.mem.length?`<ul class="mem">${p.mem.map(m=>`<li><time>${esc(String(m[0]).slice(0,7))}</time><span>${esc(m[3])}${m[1]&&m[1]!==m[0]?` <span class="small">→ ${esc(String(m[1]).slice(0,7))}</span>`:""}</span></li>`).join("")}</ul>`:'<p class="empty">Aucune quête commune dans la chronologie.</p>'}
+  ${ce?`<p class="small">Cercle ${esc(p.sign)} : signe ♂${ce[0]} ♀${ce[2]} · ascendant ♂${ce[1]} ♀${ce[3]}</p>`:""}`;
+  const fc=document.getElementById("face").getContext("2d");fc.fillStyle="#000";fc.fillRect(0,0,7,9);sprite(fc,3,4,p,0,p.name==="Moi");
+  sheet.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const k=b.dataset.p;s.p[k]=((s.p[k]||0)+1)%3;if(!s.p[k])delete s.p[k];save();openSheet(p);renderFilters();renderList();draw()});
+  sheet.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const t=b.dataset.t;s.t=s.t.includes(t)?s.t.filter(x=>x!==t):[...s.t,t];save();openSheet(p)});
+  document.getElementById("addt").onsubmit=ev=>{ev.preventDefault();const v=document.getElementById("newt").value.trim().toLowerCase();if(v&&!s.t.includes(v)){s.t.push(v);save()}openSheet(p)};
+  document.getElementById("note").oninput=ev=>{s.n=ev.target.value;save()};
+  renderList();draw()}
+
+/* ---------- grimoire ---------- */
+const listEl=document.getElementById("list"),filEl=document.getElementById("filters");
+function renderFilters(){const cnt=k=>people.filter(p=>{const s=state[p.name];return s&&s.p[k]}).length;
+  const none=people.filter(p=>{const s=state[p.name];return !s||!Object.keys(s.p).length}).length;
+  filEl.innerHTML=`<button class="chip ${!filter?"on":""}" data-f="">Tous ${people.length}</button>`+PROFS.map(([k,l])=>`<button class="chip ${filter===k?"on":""}" data-f="${k}">${l} ${cnt(k)}</button>`).join("")+`<button class="chip ${filter==="none"?"on":""}" data-f="none">Sans profil ${none}</button>`;
+  filEl.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f||null;renderFilters();renderList();draw()})}
+function renderList(){listEl.innerHTML=people.map((p,i)=>{const s=state[p.name];const ps=s?Object.entries(s.p).map(([k,v])=>k+(v===2?"!":"?")).join(" "):"";
+  return`<button data-i="${i}" class="${match(p)?"":"dim"} ${sel&&sel.name===p.name?"sel":""}"><span>${esc(p.name)}</span><span class="s">${esc(ps||AB[SIGNS.indexOf(p.sign)]||"")}</span></button>`}).join("");
+  listEl.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const p=people[+b.dataset.i];if(p.name!=="Moi"){hero.x=p.x+(p.x<CX?9:-9);hero.y=p.y}openSheet(p);sheet.scrollIntoView({block:"nearest",behavior:"smooth"})})}
+document.getElementById("q").oninput=e=>{query=e.target.value;renderList();draw()};
+
+/* ---------- save / import ---------- */
+const savest=document.getElementById("savest");
+document.getElementById("copy").onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(state));savest.textContent="Sauvegarde copiée dans le presse-papier."}catch{document.getElementById("impt").value=JSON.stringify(state);savest.textContent="Copie refusée : la sauvegarde est dans la zone de texte, sélectionne-la."}};
+document.getElementById("imp").onclick=()=>{try{const o=JSON.parse(document.getElementById("impt").value);if(o&&typeof o==="object"){state=o.assoc||o;save();build();savest.textContent="Sauvegarde importée."}}catch{savest.textContent="Texte illisible : colle une sauvegarde copiée depuis ce jeu."}};
+
+/* ---------- chargement : URL Google Sheets partagée ou fichiers ---------- */
+const srcEl=document.getElementById("src"),ldr=document.getElementById("loader"),lst=document.getElementById("ldst");
+const lsGet=k=>{try{return localStorage.getItem(k)}catch{return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+function csv(text){const sep=(text.split("\n")[0].match(/\t/g)||[]).length>(text.split("\n")[0].match(/,/g)||[]).length?"\t":(text.split("\n")[0].match(/;/g)||[]).length>(text.split("\n")[0].match(/,/g)||[]).length?";":",";
+  const rows=[];let row=[],f="",q=false;for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(f);f=""}else if(c==="\n"){row.push(f.replace(/\r$/,""));rows.push(row);row=[];f=""}else f+=c}
+  if(f||row.length){row.push(f.replace(/\r$/,""));rows.push(row)}return rows.filter(r=>r.some(x=>String(x).trim()))}
+const COLS={persons:[["qui"],["naissance","date"],["heure"],["signe"],["ascendant"],["sexe","genre"],["relation","type"]],
+  events:[["debut"],["fin"],["type"],["libelle"],["personne"],["visibilite"]]};
+function pick(rows,kind){const h=rows[0].map(norm);const idx=COLS[kind].map(keys=>h.findIndex(x=>keys.some(k=>x.startsWith(k)||x.includes(k))));
+  idx.forEach((v,i)=>{if(v<0)idx[i]=i});return rows.slice(1).map(r=>idx.map(i=>String(r[i]??"").trim())).filter(r=>r[0])}
+function classify(rows){if(!rows||!rows.length)return null;const h=rows[0].map(norm);
+  if(h[0]==="qui"||h[0].startsWith("qui "))return{kind:"persons",v:pick(rows,"persons")};
+  if(h[0].startsWith("signe astro"))return{kind:"cercle",v:Object.fromEntries(rows.slice(1).filter(r=>r[0]).map(r=>[String(r[0]).trim(),[1,2,3,4].map(i=>+r[i]||0)]))};
+  if(h.includes("debut")&&h.some(x=>x.startsWith("libelle")))return{kind:"events",v:pick(rows,"events")};return null}
+function fromJson(o){const out=[];if(o&&Array.isArray(o.persons))out.push({kind:"persons",v:o.persons});if(o&&o.cercle)out.push({kind:"cercle",v:o.cercle});if(o&&Array.isArray(o.events))out.push({kind:"events",v:o.events});
+  if(Array.isArray(o)&&Array.isArray(o[0])){const c=classify(o);if(c)out.push(c)}
+  if(Array.isArray(o)&&o[0]&&typeof o[0]==="object"&&!Array.isArray(o[0])){const k=Object.keys(o[0]);const c=classify([k,...o.map(r=>k.map(x=>r[x]))]);if(c)out.push(c)}return out}
+let XLSXp=null;const loadXlsx=()=>XLSXp||(XLSXp=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=()=>ok(window.XLSX);sc.onerror=()=>ko(new Error("lecteur xlsx indisponible"));document.head.appendChild(sc)}));
+async function readFile(f){const n=f.name.toLowerCase();
+  if(/\.(xlsx|xls|ods)$/.test(n)){const X=await loadXlsx();const wb=X.read(await f.arrayBuffer());return wb.SheetNames.map(sn=>classify(X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:""}))).filter(Boolean)}
+  const t=await f.text();if(/\.json$/.test(n)||/^\s*[\[{]/.test(t))return fromJson(JSON.parse(t));const c=classify(csv(t));return c?[c]:[]}
+async function readUrl(u){const id=(u.match(/\/spreadsheets\/d\/([\w-]+)/)||[])[1];if(!id)throw new Error("ce n'est pas une adresse de Google Sheet");
+  const gid=(u.match(/[#&?]gid=(\d+)/)||[])[1];const qs=["sheet=Perso","sheet=Cercle","sheet=Chronologie"];if(gid)qs.unshift("gid="+gid);const out=[];
+  for(const q of qs){try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&${q}`);if(!r.ok)continue;const t=await r.text();if(/^\s*</.test(t))throw new Error("feuille non partagée");const c=classify(csv(t));if(c)out.push(c)}
+    catch(e){if(String(e.message).includes("partagée"))throw e}}
+  if(!out.length)throw new Error("feuille illisible : partage-la « tous les utilisateurs disposant du lien »");return out}
+function merge(parts,label){const got={};for(const p of parts)if(p&&!got[p.kind])got[p.kind]=p.v;
+  if(!got.persons){lst.textContent="Je n'ai pas trouvé l'onglet des personnes (1re colonne « Qui »). Trouvé : "+(Object.keys(got).join(", ")||"rien")+".";return false}
+  PERSONS=got.persons;EVENTS=got.events||[];CERCLE=got.cercle||{};
+  srcEl.textContent="Données : "+label+" ("+PERSONS.length+" persos, "+cleanEvents(EVENTS).length+" souvenirs)";
+  lsSet("ring-data",JSON.stringify({label,persons:PERSONS,events:cleanEvents(EVENTS),cercle:CERCLE}));ldr.hidden=true;build();return true}
+document.getElementById("ldgo").onclick=async()=>{const us=["u1","u2"].map(i=>document.getElementById(i).value.trim()).filter(Boolean);if(!us.length){lst.textContent="Colle au moins une adresse.";return}
+  lsSet("ring-urls",JSON.stringify(us));lst.textContent="Lecture de la feuille…";
+  try{const parts=(await Promise.all(us.map(readUrl))).flat();merge(parts,"Google Sheets, "+new Date().toLocaleDateString("fr-FR"))}catch(e){lst.textContent="Échec : "+e.message}};
+async function onFiles(fs){if(!fs||!fs.length)return;lst.textContent="Lecture…";
+  try{const parts=(await Promise.all([...fs].map(readFile))).flat();merge(parts,[...fs].map(f=>f.name).join(" + ").slice(0,60))}catch(e){lst.textContent="Fichier illisible : "+e.message}}
+document.getElementById("ldf").onchange=e=>onFiles(e.target.files);
+ldr.addEventListener("dragover",e=>{e.preventDefault();ldr.classList.add("drop")});ldr.addEventListener("dragleave",()=>ldr.classList.remove("drop"));
+ldr.addEventListener("drop",e=>{e.preventDefault();ldr.classList.remove("drop");onFiles(e.dataTransfer.files)});
+document.getElementById("ldex").onclick=async()=>{try{const r=await fetch("data.example.json");merge(fromJson(await r.json()),"exemple fictif")}catch{lst.textContent="Exemple introuvable."}};
+document.getElementById("reload").onclick=()=>{ldr.hidden=!ldr.hidden;if(!ldr.hidden)ldr.scrollIntoView({block:"nearest"})};
+document.getElementById("ldclear").onclick=()=>{try{localStorage.removeItem("ring-data")}catch{}PERSONS=[];EVENTS=[];CERCLE={};sel=null;build();openSheet(null);srcEl.textContent="Aucune donnée chargée";lst.textContent="Données effacées de ce navigateur (tes associations sont gardées)."};
+try{const u=JSON.parse(lsGet("ring-urls")||"[]");u.forEach((v,i)=>{const el=document.getElementById("u"+(i+1));if(el)el.value=v})}catch{}
+try{const d=JSON.parse(lsGet("ring-data")||"null");if(d&&Array.isArray(d.persons)){PERSONS=d.persons;EVENTS=d.events||[];CERCLE=d.cercle||{};srcEl.textContent="Données : "+d.label+" ("+PERSONS.length+" persos)";ldr.hidden=true}else{srcEl.textContent="Aucune donnée chargée"}}catch{}
+build();
+document.fonts&&document.fonts.load('8px "Press Start 2P"').then(draw);
+draw();
+}
+</script>
+</body>
+</html>
