@@ -249,6 +249,7 @@ docker compose down -v                            # tout effacer, jeton Google e
 - **« Graphique indisponible »** : le conteneur `renderer` démarre lentement la première fois ; sinon `docker compose logs renderer`.
 - **Erreur `redirect_uri_mismatch`** : l'URI dans Google Cloud doit être exactement `http://localhost:8765/auth/callback`.
 - **Fenêtre opaque au lieu de translucide** : le compositeur de Cinnamon doit être actif (il l'est par défaut).
+- **Google Health : 403 `DISALLOWED_OAUTH_SCOPES`** : le jeton contient des droits étrangers à Google Health (par ex. Gmail, accordé au même client OAuth par un autre outil). `/status` les liste dans `foreign_scopes`. Révoque l'appli dans myaccount.google.com/permissions, reconnecte-toi via `/auth/start`, et donne à l'autre outil son propre client OAuth.
 - **HC Webhook : erreur 401** : l'en-tête `x-api-key` ne correspond pas à `HC_INGEST_TOKEN` ; **503** : `HC_INGEST_TOKEN` est vide dans `mint-health/.env`.
 - **Pas en double avec Health Connect** : active *Count overlapping apps once* dans HC Webhook, ou choisis la résolution *Daily*.
 - **Applet qui ne se met pas à jour après modification** : Alt+F2 → `r` → Entrée.

@@ -34,7 +34,9 @@ def build_auth_url() -> str:
         "scope": " ".join(config.SCOPES),
         "access_type": "offline",
         "prompt": "consent",
-        "include_granted_scopes": "true",
+        # Pas d'include_granted_scopes : si le même client OAuth a reçu d'autres droits
+        # (ex. Gmail), Google les ajouterait au jeton, et l'API Google Health refuse
+        # tout jeton contenant un scope étranger (403 DISALLOWED_OAUTH_SCOPES).
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
@@ -84,6 +86,16 @@ def save_token(token: dict) -> None:
     with os.fdopen(fd, "w") as f:
         json.dump(token, f)
     os.replace(tmp, p)
+
+
+def granted_scopes(token: dict | None) -> list[str]:
+    """Scopes réellement accordés, d'après la réponse de Google stockée avec le jeton."""
+    return sorted((token or {}).get("scope", "").split())
+
+
+def foreign_scopes(token: dict | None) -> list[str]:
+    """Scopes du jeton que l'API Google Health n'accepte pas."""
+    return [s for s in granted_scopes(token) if not s.startswith(config.SCOPE_PREFIX)]
 
 
 def delete_token() -> None:
