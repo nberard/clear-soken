@@ -13,7 +13,14 @@ class NotConnected(Exception):
 
 class ApiError(Exception):
     def __init__(self, status: int, body: str):
-        super().__init__(f"HTTP {status}: {body[:300]}")
+        hint = ""
+        if "DISALLOWED_OAUTH_SCOPES" in body:
+            hint = (
+                " — Le jeton contient des droits étrangers à Google Health (voir /status, "
+                "« foreign_scopes »). Révoque l'appli dans myaccount.google.com/permissions "
+                "puis reconnecte-toi via /auth/start."
+            )
+        super().__init__(f"HTTP {status}: {body[:300]}{hint}")
         self.status = status
 
 

@@ -82,7 +82,13 @@ async def trigger_sync(full: bool = Query(False)):
 async def status():
     token = oauth.load_token()
     today = datetime.now(config.TZ).date()
-    data = {"connected": bool(token and token.get("refresh_token")), "date": today.isoformat()}
+    data = {
+        "connected": bool(token and token.get("refresh_token")),
+        "date": today.isoformat(),
+        "scopes": oauth.granted_scopes(token),
+        # Non vide = l'API Google Health refusera le jeton (403 DISALLOWED_OAUTH_SCOPES)
+        "foreign_scopes": oauth.foreign_scopes(token),
+    }
     try:
         data.update(await store.summary(today))
     except Exception as e:
