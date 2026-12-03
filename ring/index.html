@@ -60,6 +60,12 @@ input,textarea{font-size:20px;padding:6px 8px;width:100%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 details{margin-top:12px}summary{cursor:pointer;color:var(--c)}
 .small{font-size:17px;color:#aaa}
+.relbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}.relbar .hint{flex:1 1 260px}
+#relbtn{border-color:var(--m);color:var(--m);font-family:"Press Start 2P";font-size:11px}
+.rel .stat{grid-template-columns:8.6em 1fr 1.6em}.rel .big{display:flex;align-items:center;gap:14px;margin:6px 0 10px}.rel .pct{font-family:"Press Start 2P";font-size:clamp(26px,5vw,38px);color:var(--m);line-height:1}
+.rel .verdict{font-family:"Press Start 2P";font-size:12px;color:var(--c);line-height:1.5}
+.blocks{display:flex;gap:3px;margin-top:6px}.blocks i{width:12px;height:12px;border:2px solid var(--m)}.blocks i.f{background:var(--m)}
+.why{margin:0;padding-left:1.1em}.why li{margin:3px 0}.why b{color:var(--c);font-weight:400}
 .ldr{max-width:1300px;margin:0 auto 14px;padding:0 max(3vw,12px)}.ldr label{display:block;margin:10px 0 4px;color:var(--c)}.ldr.drop .win{border-color:var(--m)}
 input[type=file]{border-style:dashed;padding:10px}
 .add{display:flex;gap:6px;margin-top:6px}.add input{flex:1}
@@ -95,7 +101,7 @@ input[type=file]{border-style:dashed;padding:10px}
 <main class="game">
   <section class="win map" aria-label="Carte du cercle">
     <canvas id="cv" width="320" height="200" tabindex="0" aria-label="Carte : la roue du zodiaque, chaque proche près de la maison de son signe"></canvas>
-    <p class="hint">Flèches ou ZQSD pour bouger, Entrée pour parler · ou touche un perso.</p>
+    <div class="relbar"><p class="hint">Flèches ou ZQSD pour bouger, Entrée pour la fiche, R pour la relation · ou touche un perso.</p><button id="relbtn" hidden>Relation</button></div>
   </section>
   <section class="win sheet" id="sheet" aria-live="polite">
     <h2>FICHE PERSO</h2>
@@ -194,6 +200,7 @@ function draw(){R(0,0,W,H,K.k);
   for(const p of people){if(p.name==="Moi")continue;ctx.globalAlpha=match(p)?1:.22;const bob=RM?0:((tick+p.h)%2);sprite(ctx,p.x,p.y,p,bob);
     if(sel&&sel.name===p.name){R(p.x-6,p.y-7,2,1,K.m);R(p.x-6,p.y-7,1,2,K.m);R(p.x+5,p.y+6,2,1,K.m);R(p.x+6,p.y+5,1,2,K.m)}}
   ctx.globalAlpha=1;const me=people.find(p=>p.name==="Moi");if(me)sprite(ctx,hero.x,hero.y,me,0,true);
+  syncRel();
   if(near){const b=RM?0:tick%2;R(near.x-2,near.y-15-b,5,1,K.w);R(near.x-1,near.y-14-b,3,1,K.w);R(near.x,near.y-13-b,1,1,K.w)}}
 setInterval(()=>{tick++;draw()},450);
 
@@ -201,7 +208,8 @@ setInterval(()=>{tick++;draw()},450);
 const keys={};
 addEventListener("keydown",e=>{if(/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName))return;const k=e.key.toLowerCase();
   if(["arrowup","arrowdown","arrowleft","arrowright","z","q","s","d","w","a"].includes(k)){keys[k]=1;if(e.target===cv)e.preventDefault()}
-  if((k==="enter"||k===" ")&&e.target===cv){e.preventDefault();if(near)openSheet(near)}});
+  if((k==="enter"||k===" ")&&e.target===cv){e.preventDefault();if(near)openSheet(near)}
+  if(k==="r"&&near){e.preventDefault();openRel(near)}});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=0});
 (function loop(){const dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.q||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.z||keys.w?1:0);
   if(dx||dy){hero.x=Math.max(4,Math.min(W-4,hero.x+dx*1.5));hero.y=Math.max(8,Math.min(H-6,hero.y+dy*1.5));draw()}requestAnimationFrame(loop)})();
@@ -213,6 +221,56 @@ cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect();const x=(e.cl
 /* ---------- sheet ---------- */
 const sheet=document.getElementById("sheet");
 function stats(p){const s=st(p.name);const o={S:3,F:3,C:3,E:3};for(const t of s.t){const d=TRAITS[t];if(d)for(const k in d)o[k]+=d[k]}for(const k in o)o[k]=Math.max(0,Math.min(8,o[k]));return o}
+/* ---------- relation : astro 1/4, profils 1/4, traits 1/2 ---------- */
+const relBtn=document.getElementById("relbtn");let relFor=null;
+function syncRel(){const n=near&&near.name!=="Moi"?near.name:null;if(n===relFor)return;relFor=n;relBtn.hidden=!n;if(n)relBtn.textContent="Relation avec "+n}
+relBtn.onclick=()=>{const p=people.find(x=>x.name===relFor);if(p)openRel(p)};
+const ELP={"air,feu":[78,"le feu et l'air s'attisent"],"eau,terre":[78,"l'eau et la terre se nourrissent"],"feu,terre":[48,"le feu chauffe la terre, parfois trop"],"air,eau":[46,"l'air fait des vagues sur l'eau"],"eau,feu":[36,"le feu et l'eau : vapeur garantie"],"air,terre":[40,"l'air et la terre ne parlent pas la même langue"]};
+function elemPair(s1,s2){const i=SIGNS.indexOf(s1),j=SIGNS.indexOf(s2);if(i<0||j<0)return null;
+  if(i===j)return[80,`même signe (${s1}) : effet miroir`];if(Math.abs(i-j)===6)return[72,`${s1} et ${s2} sont opposés : attraction des contraires`];
+  const a=ELEM[s1],b=ELEM[s2];if(a===b)return[88,`même élément, ${a} : vous vibrez pareil`];return ELP[[a,b].sort().join()]}
+function astro(a,b){const s=elemPair(a.sign,b.sign);if(!s)return{v:50,known:false,txt:"signe inconnu : les astres se taisent"};
+  const asc=[elemPair(a.asc,b.asc),elemPair(a.sign,b.asc),elemPair(a.asc,b.sign)].filter(Boolean);
+  const v=asc.length?s[0]*.7+asc.reduce((t,x)=>t+x[0],0)/asc.length*.3:s[0];
+  return{v,known:true,txt:s[1]+(asc.length?" ; les ascendants "+(asc[0][0]>=70?"en rajoutent une couche":"nuancent un peu"):"")}}
+const pname=k=>(PROFS.find(x=>x[0]===k)||[k,k])[1];
+function profs(a,b){const pa=st(a.name).p,pb=st(b.name).p;const ka=Object.keys(pa).filter(k=>k!=="?"),kb=Object.keys(pb).filter(k=>k!=="?");
+  if(!ka.length||!kb.length)return{v:50,known:false,sh:[],mix:false,txt:!ka.length&&!kb.length?"profils inconnus des deux côtés":`profils de ${!ka.length?a.name==="Moi"?"toi":a.name:b.name} inconnus`};
+  const keys=[...new Set([...ka,...kb])];let mn=0,mx=0;for(const k of keys){const x=(pa[k]||0)/2,y=(pb[k]||0)/2;mn+=Math.min(x,y);mx+=Math.max(x,y)}
+  const sim=mx?mn/mx:0,nd=x=>x.some(k=>k!=="NT"),sh=ka.filter(k=>kb.includes(k)),both=nd(ka)&&nd(kb),mix=(ka.includes("NT")&&!nd(ka)&&nd(kb))||(kb.includes("NT")&&!nd(kb)&&nd(ka));
+  const v=Math.min(100,40+55*sim+(both&&sim<1?8:0));
+  return{v,known:true,sh,mix,txt:sh.length?`en commun : ${sh.map(pname).join(", ")}${both?" — mêmes codes, moins besoin de traduire":""}`:both?"des cerveaux atypiques chacun à sa façon : curiosité mutuelle":mix?"un pont à construire entre neurotypie et neuroatypie":"des fonctionnements différents"}}
+const DOMS=[["amour","Amour",["C","E"],{eau:6,feu:6,terre:-2,air:-2}],["amitie","Amitié",["S","C"],{air:4,feu:4}],["comm","Communication",["S","F"],{air:8,terre:-3,eau:-2}],
+  ["fun","Complicité",["E","S"],{feu:8,air:5,terre:-4}],["conf","Confiance",["C","F"],{terre:8,eau:4,feu:-3,air:-3}],["proj","Projets à deux",["F","E"],{terre:8,feu:3,eau:-3}]];
+const TB={amour:{empathique:6,protecteur:4},amitie:{loyal:6,"drôle":4,sociable:3},comm:{franc:5,curieux:3},fun:{"drôle":6,gamer:6,geek:6,"créatif":4,"énergique":3},conf:{loyal:6,protecteur:5,"organisé":2},proj:{"organisé":5,"créatif":4,"têtu":2}};
+const COMP=[["sociable","timide"],["organisé","chaotique"],["impulsif","calme"],["rêveur","organisé"],["énergique","calme"]];
+function traits(a,b,dom){const ta=st(a.name).t,tb=st(b.name).t;if(!ta.length&&!tb.length)return{v:50,known:false};
+  const sh=ta.filter(t=>tb.includes(t)),un=new Set([...ta,...tb]),oa=stats(a),ob=stats(b);
+  const jac=un.size?sh.length/un.size:0,close=1-STATS.reduce((t,[k])=>t+Math.abs(oa[k]-ob[k]),0)/32,lvl=dom[2].reduce((t,k)=>t+(oa[k]+ob[k])/16,0)/dom[2].length;
+  let bonus=0;for(const t of sh)bonus+=(TB[dom[0]]||{})[t]||0;
+  const comp=COMP.filter(([x,y])=>(ta.includes(x)&&tb.includes(y))||(ta.includes(y)&&tb.includes(x)));bonus+=comp.length*3;
+  if(dom[0]==="conf"&&(ta.includes("rancunier")||tb.includes("rancunier")))bonus-=5;if(dom[0]==="comm"&&ta.includes("timide")&&tb.includes("timide"))bonus-=4;
+  if(dom[0]==="proj"&&ta.includes("chaotique")&&tb.includes("chaotique"))bonus-=6;
+  return{v:Math.max(5,Math.min(100,20+80*(.35*jac+.35*close+.3*lvl)+bonus)),known:ta.length>0&&tb.length>0,sh,comp}}
+function relation(a,b){const as=astro(a,b),pr=profs(a,b),ea=ELEM[a.sign],eb=ELEM[b.sign];let tr0=null;
+  const doms=DOMS.map(d=>{const adj=((d[3][ea]||0)+(d[3][eb]||0))/2;const pc=d[0]==="comm"?(pr.sh.length?6:pr.mix?-6:0):d[0]==="fun"&&pr.sh.includes("TDAH")?6:0;
+    const tr=traits(a,b,d);tr0=tr0||tr;const v=Math.round(.25*Math.max(0,Math.min(100,as.v+adj))+.25*Math.max(0,Math.min(100,pr.v+pc))+.5*tr.v);return{k:d[0],l:d[1],v}});
+  const g=Math.round(doms.reduce((t,d)=>t+d.v,0)/doms.length);return{g,doms,as,pr,tr:tr0}}
+const VERD=[[85,"Âmes jumelles"],[72,"Duo légendaire"],[60,"Belle alchimie"],[48,"Ça se travaille"],[35,"Montagnes russes"],[0,"Choc des planètes"]];
+function openRel(p){const me=people.find(x=>x.name==="Moi");if(!me||p.name==="Moi")return;sel=p;const r=relation(me,p),fam=String(p.rel).startsWith("famille");
+  const best=[...r.doms].sort((x,y)=>y.v-x.v)[0],worst=[...r.doms].sort((x,y)=>x.v-y.v)[0],tr=r.tr,ms=st("Moi");
+  const why=[`<b>Astres (1/4)</b> : ${esc(r.as.txt)}.`,`<b>Profils (1/4)</b> : ${esc(r.pr.txt)}.`,
+    `<b>Traits (1/2)</b> : ${tr.known?(tr.sh.length?"vous partagez "+esc(tr.sh.join(", ")):"aucun trait en commun")+(tr.comp.length?" ; "+tr.comp.map(([x,y])=>esc(x)+" / "+esc(y)).join(", ")+" : vous vous équilibrez":""):"remplis les traits des deux fiches pour un score plus juste"}.`];
+  sheet.innerHTML=`<div class="rel"><h2>RELATION</h2>
+  <div class="meta">Toi (${esc(AB[SIGNS.indexOf(me.sign)]||"?")}) + ${esc(p.name)} (${esc(AB[SIGNS.indexOf(p.sign)]||"?")})${p.rel?" · "+esc(p.rel):""}</div>
+  <div class="big"><span class="pct">${r.g}%</span><div><div class="verdict">${VERD.find(v=>r.g>=v[0])[1]}</div><div class="blocks">${Array.from({length:10},(_,i)=>`<i class="${i<Math.round(r.g/10)?"f":""}"></i>`).join("")}</div></div></div>
+  ${r.doms.map(d=>`<div class="stat"><span>${d.k==="amour"&&fam?"Tendresse":d.l}</span><span class="bar"><i style="width:${d.v}%"></i></span><span>${d.v}</span></div>`).join("")}
+  <h3>POINT FORT · POINT FAIBLE</h3><p style="margin:0">${esc(best.k==="amour"&&fam?"Tendresse":best.l)} ${best.v}% · ${esc(worst.k==="amour"&&fam?"Tendresse":worst.l)} ${worst.v}%</p>
+  <h3>POURQUOI</h3><ul class="why">${why.map(w=>`<li>${w}</li>`).join("")}</ul>
+  ${!ms.t.length&&!Object.keys(ms.p).length?'<p class="small">Ta propre fiche est vide : clique sur toi (au centre) pour la remplir, les scores seront plus justes.</p>':""}
+  <p class="small">Pour le fun : astro 1/4, profils supposés 1/4, traits 1/2.</p>
+  <div class="tools"><button id="tofiche">Fiche de ${esc(p.name)}</button></div></div>`;
+  document.getElementById("tofiche").onclick=()=>openSheet(p);renderList();draw()}
 function openSheet(p){sel=p;if(!p){sheet.innerHTML='<h2>FICHE PERSO</h2><p class="empty">Aucune personne sélectionnée.</p>';return}
   const s=st(p.name),e=ELEM[p.sign]||"?",[g0,g1]=String(p.rel).split("/"),o=stats(p),ce=CERCLE[p.sign];
   const custom=s.t.filter(t=>!TRAITS[t]);
