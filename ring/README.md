@@ -53,7 +53,8 @@ avec au centre de la roue la légende : une bande des couleurs, et par-dessus, e
 scores du cercle (barres par tranche de 5 et courbe) ; « Couleurs : éléments » revient aux couleurs feu / eau / air / terre.
 
 Sous la carte, le **classement des relations** liste le top 10 et le bottom 5 (score global, couleur de la tranche) ;
-un clic ouvre la relation.
+un clic ouvre la relation. En dessous, la **moyenne des scores par signe** et **par ascendant** des persos (avec le
+nombre de persos) ; toucher un signe filtre la carte et le grimoire sur ce signe.
 
 Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
 plus justes.
