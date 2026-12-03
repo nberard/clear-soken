@@ -1,8 +1,7 @@
 # --- Le Cercle RPG (jeu perso sur mes proches et leurs signes, ring/) ---
 # Activé par : make ring-proxy (copie ce fichier en sites/ring.caddy)
-# Variables dans proxy/.env : RING_HOST, RING_AUTH_USER, RING_AUTH_HASH, RING_DIR
-# Page statique, sans données : le jeu les lit depuis une URL de Google Sheet partagé ou des fichiers choisis
-# dans le navigateur (CSV, JSON, XLSX), et les garde dans ce navigateur. Rien n'est stocké sur le serveur.
+# Variables dans proxy/.env : RING_HOST, RING_AUTH_USER, RING_AUTH_HASH
+# Conteneur ring (ring/server.py) : sert la page et garde la sauvegarde des fiches (make ring-deploy).
 {$RING_HOST} {
 	encode zstd gzip
 	header {
@@ -22,8 +21,8 @@
 		{$RING_AUTH_USER} {$RING_AUTH_HASH}
 	}
 
-	root * /srv/ring
-	file_server {
-		hide .gitignore *.md
+	request_body {
+		max_size 4MB
 	}
+	reverse_proxy ring:8000
 }

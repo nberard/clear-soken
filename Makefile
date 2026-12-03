@@ -3,7 +3,7 @@ IMAGE  ?= ghcr.io/nberard/clear-soken
 TAG    ?= latest
 export TAG
 
-.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup ring-proxy centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
+.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup ring-deploy ring-proxy ring-logs ring-backup centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
 
 dev-api:          ## API Rust sur :8080
 	cd backend && cargo run
@@ -233,6 +233,19 @@ ref-backup:       ## copie les références dans ref/backups/refs-AAAA-MM-JJ.jso
 	docker cp ref:/data/refs.json ref/backups/refs-$$(date +%F).json && echo "-> ref/backups/refs-$$(date +%F).json"
 
 # --- Le Cercle RPG (jeu perso, ring/), voir README ---
+RING_COMPOSE = cd ring && docker compose
+
+ring-deploy:      ## construit et (re)démarre le Cercle RPG (page + sauvegarde des fiches)
+	$(RING_COMPOSE) up -d --build
+	@docker image prune -f >/dev/null
+
+ring-logs:
+	$(RING_COMPOSE) logs -f --tail=100
+
+ring-backup:      ## copie la sauvegarde des fiches (et ses versions) dans ring/backups/AAAA-MM-JJ/
+	@mkdir -p ring/backups/$$(date +%F)
+	docker cp ring:/data/. ring/backups/$$(date +%F)/ && echo "-> ring/backups/$$(date +%F)/ (state.json + backups/)"
+
 ring-proxy:       ## active https://$$RING_HOST (mot de passe RING_AUTH_USER / RING_AUTH_HASH dans proxy/.env)
 	@grep -Eq '^RING_AUTH_HASH=.?\$$2[aby]\$$' proxy/.env || { \
 	  echo "Ajoute RING_HOST, RING_AUTH_USER et RING_AUTH_HASH dans proxy/.env (voir proxy/.env.example)"; exit 1; }

@@ -1,0 +1,17 @@
+# Le Cercle RPG (ring.touplitoui.me) : make ring-deploy puis make ring-proxy
+services:
+  ring:
+    build: .
+    container_name: ring
+    restart: unless-stopped
+    volumes:
+      - ring_data:/data   # sauvegarde des fiches + copies (backups/) : make ring-backup
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true   # créé par make proxy
+
+volumes:
+  ring_data:
