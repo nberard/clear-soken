@@ -345,7 +345,8 @@ le serveur (volume Docker `ring_data`), en plus du navigateur : vider le cache o
 perdre. L'état de la sauvegarde s'affiche en haut de la page. Le serveur garde aussi les 30 dernières versions et la
 dernière de chaque jour pendant 90 jours, et refuse d'écraser des fiches remplies par un état vide. Deux appareils
 modifiés en même temps : les fiches changées de chaque côté sont fusionnées. Le copier-coller (Grimoire → Sauvegarde)
-reste disponible.
+reste disponible, ainsi que « Importer un fichier » : un .json où plusieurs sauvegardes ont été collées à la suite
+est accepté (la dernière lisible est importée). Un import s'ajoute aux fiches existantes et remplace celles du même nom.
 
 ### Mise en place (une fois)
 
