@@ -329,26 +329,40 @@ Projet séparé, sans lien avec l'appli patients : un petit jeu rétro (4 couleu
 personnages placés sur la roue du zodiaque, près de la maison de leur signe. Sur chaque fiche, j'associe des traits
 (qui font varier 4 stats) et des profils **supposés** (neurotypique, TSA, TDAH, HPI, hypersensible, borderline,
 bipolaire…), avec une note et les souvenirs communs tirés de ma chronologie. Ce sont des hypothèses de jeu, pas des
-diagnostics. Servi sur `https://ring.touplitoui.me` derrière un mot de passe : une page statique (`ring/index.html`),
-sans serveur.
+diagnostics. Servi sur `https://ring.touplitoui.me` derrière un mot de passe : une page (`ring/index.html`) et un petit
+serveur Python (`ring/server.py`) qui garde la sauvegarde des fiches.
 
-**Données.** Le serveur ne stocke rien : au lancement, le jeu demande une **URL de Google Sheet** (« signes astro »
+**Données.** Au lancement, le jeu demande une **URL de Google Sheet** (« signes astro »
 pour les personnes et l'onglet Cercle, « Chronologie » en option), ou des **fichiers** CSV, TSV, JSON ou XLSX. Chaque
 onglet est reconnu par ses en-têtes (1re colonne « Qui », « Signe Astro », ou colonnes « debut » et « libelle »). La
 feuille doit être partagée « Tous les utilisateurs disposant du lien » : n'importe qui ayant l'adresse peut alors la lire.
 Les lignes santé, traitement, substance, soin et « sensible » de la chronologie ne sont jamais chargées. Les données
-lues restent dans le navigateur (localStorage) ; « Charger… » → « Effacer les données de ce navigateur » les retire.
+lues sont gardées dans le navigateur et dans la sauvegarde du serveur (pour les retrouver sur un autre appareil).
 Format JSON accepté : voir `ring/data.example.json` (aussi le bouton « Essayer avec l'exemple fictif »).
 
-**Sauvegarde.** Les associations restent dans le navigateur (localStorage). Pour changer d'appareil : Grimoire →
-Sauvegarde → « Copier la sauvegarde », puis « Importer » sur l'autre appareil.
+**Sauvegarde.** Chaque modification (traits, profils, notes, données chargées) est enregistrée automatiquement sur
+le serveur (volume Docker `ring_data`), en plus du navigateur : vider le cache ou changer d'appareil ne fait plus rien
+perdre. L'état de la sauvegarde s'affiche en haut de la page. Le serveur garde aussi les 30 dernières versions et la
+dernière de chaque jour pendant 90 jours, et refuse d'écraser des fiches remplies par un état vide. Deux appareils
+modifiés en même temps : les fiches changées de chaque côté sont fusionnées. Le copier-coller (Grimoire → Sauvegarde)
+reste disponible.
 
 ### Mise en place (une fois)
 
 1. **DNS** : enregistrement **A** `ring.touplitoui.me` vers l'IP du serveur.
 2. **Mot de passe** : dans `proxy/.env`, `RING_HOST`, `RING_AUTH_USER` et `RING_AUTH_HASH` (voir `proxy/.env.example`).
-3. `git pull && make ring-proxy` : vérifie la config puis recrée Caddy, qui monte le dossier `ring/` du dépôt
-   (`RING_DIR` dans `proxy/.env` pour en servir un autre). Mise à jour du jeu ensuite : un simple `git pull`.
+3. `git pull && make ring-deploy` : construit et démarre le conteneur `ring`.
+4. `make ring-proxy` : vérifie la config et recharge Caddy.
+
+| Commande | Effet |
+|---|---|
+| `make ring-deploy` | reconstruit et redémarre, **à relancer après chaque `git pull`** (la page est dans l'image) |
+| `make ring-backup` | copie la sauvegarde et ses versions dans `ring/backups/AAAA-MM-JJ/` |
+| `make ring-logs` | journaux du serveur |
+
+Restaurer une version : ouvrir un fichier de `ring/backups/…/backups/` (`v-*.json` ou `jour-*.json`), copier la valeur
+de `assoc` et la coller dans Grimoire → Sauvegarde → « Importer le texte collé ». Tests : `cd ring && python3 -m
+unittest test_server`.
 
 ## Ma sortie (`/sortie/`)
 

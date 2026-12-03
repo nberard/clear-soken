@@ -3,6 +3,9 @@
 Jeu perso, servi sur `https://ring.touplitoui.me` derrière un mot de passe. Voir la section « Le Cercle RPG » du
 README principal pour la mise en place.
 
+- `server.py` : sert la page et garde la sauvegarde (`GET` / `PUT /api/state`, versions dans `/data/backups/`) ;
+  `test_server.py` pour ses tests. Ouverte sans ce serveur (fichier statique, page Claude), la page garde tout dans
+  le navigateur seulement.
 - `index.html` : tout le jeu (carte canvas 320×200, fiches, grimoire, écran de chargement). Seules dépendances : les
   polices Google et, uniquement pour un fichier XLSX, SheetJS chargé depuis cdnjs.
 - `data.example.json` : personnages fictifs (bouton « Essayer avec l'exemple fictif »).
@@ -52,4 +55,4 @@ scores du cercle (barres par tranche de 5 et courbe) ; « Couleurs : éléments 
 Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
 plus justes.
 
-Tester en local : `cd ring && python3 -m http.server 8000` puis http://localhost:8000.
+Tester en local : `cd ring && RING_DATA=/tmp/ring/state.json python3 server.py` puis http://localhost:8000.

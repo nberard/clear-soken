@@ -119,6 +119,7 @@ summary{color:var(--c)}
   <h1>LE CERCLE <b>RPG</b></h1>
   <div class="tools">
     <span class="src" id="src">Chargement des données…</span>
+    <span class="src small" id="sync" hidden></span>
     <button id="reload">Charger…</button>
   </div>
 </header>
@@ -159,7 +160,7 @@ summary{color:var(--c)}
     <div class="list" id="list"></div>
     <details>
       <summary>Sauvegarde</summary>
-      <p class="small" id="savest">Associations gardées dans ce navigateur.</p>
+      <p class="small" id="savest">Associations gardées dans ce navigateur (et sur le serveur s'il répond).</p>
       <div class="tools"><button id="copy">Copier la sauvegarde</button><button id="imp">Importer le texte collé</button></div>
       <textarea id="impt" rows="3" placeholder="Colle ici une sauvegarde (JSON)" style="margin-top:8px"></textarea>
     </details>
@@ -190,8 +191,29 @@ let state={};try{state=JSON.parse(localStorage.getItem("ring-rpg")||"{}")}catch{
 let relCache=null,colorMode="rel";try{colorMode=localStorage.getItem("ring-color")||"rel"}catch{}
 let dbRef=null,saveT=null,people=[],sel=null,filter=null,query="";
 const st=n=>state[n]||(state[n]={t:[],p:{},n:""});
-function save(){relCache=null;try{localStorage.setItem("ring-rpg",JSON.stringify(state))}catch{}
-  if(dbRef){clearTimeout(saveT);saveT=setTimeout(()=>{dbRef.set({assoc:state,at:Date.now()}).catch(()=>{})},900)}}
+/* sauvegarde : toujours dans le navigateur ; en plus sur le serveur de ring.touplitoui.me quand /api/state répond */
+const srv={on:false,ready:false,at:0,synced:{},busy:false,again:false};
+const hasA=o=>Object.values(o||{}).some(x=>x&&((x.t||[]).length||Object.keys(x.p||{}).length||x.n));
+function save(){relCache=null;try{localStorage.setItem("ring-rpg",JSON.stringify(state));localStorage.setItem("ring-local-at",String(Date.now()))}catch{}
+  if(dbRef){clearTimeout(saveT);saveT=setTimeout(()=>{dbRef.set({assoc:state,at:Date.now()}).catch(()=>{})},900)}
+  if(srv.on&&srv.ready){clearTimeout(saveT);setSync("modifié, sauvegarde…");saveT=setTimeout(()=>push(false),1200)}}
+function setSync(m,warn){const el=document.getElementById("sync");if(el){el.hidden=false;el.textContent=m;el.style.color=warn?"var(--m)":""}const sv=document.getElementById("savest");if(sv)sv.textContent=(warn?"⚠ ":"")+m}
+const hhmm=()=>new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+function dataPayload(){try{return JSON.parse(localStorage.getItem("ring-data")||"null")}catch{return null}}
+function applyRemoteData(d){if(!d||!Array.isArray(d.persons))return;PERSONS=d.persons;EVENTS=d.events||[];CERCLE=d.cercle||{};
+  try{localStorage.setItem("ring-data",JSON.stringify(d))}catch{}const se=document.getElementById("src");if(se)se.textContent="Données : "+(d.label||"serveur")+" ("+PERSONS.length+" persos)";
+  const l=document.getElementById("loader");if(l)l.hidden=true}
+/* fiches modifiées ici depuis la dernière synchro, gardées par-dessus la version du serveur */
+function mergeRemote(cur){const mine={};for(const k in state)if(JSON.stringify(state[k])!==JSON.stringify((srv.synced||{})[k]))mine[k]=state[k];
+  state=Object.assign({},cur.assoc||{},mine);srv.at=cur.at||0;srv.synced=JSON.parse(JSON.stringify(cur.assoc||{}));if(!dataPayload()&&cur.data)applyRemoteData(cur.data)}
+async function push(retry){if(srv.busy){srv.again=true;return}srv.busy=true;
+  try{const r=await fetch("/api/state",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({assoc:state,data:dataPayload(),base:srv.at})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){srv.at=j.at;srv.synced=JSON.parse(JSON.stringify(state));setSync("sauvegardé sur le serveur à "+hhmm())}
+    else if(r.status===409&&j.current&&!retry){mergeRemote(j.current);srv.busy=false;build();return push(true)}
+    else setSync("sauvegarde serveur impossible ("+String(j.error||r.status).slice(0,60)+"), gardé dans ce navigateur",true)}
+  catch{setSync("serveur injoignable : gardé dans ce navigateur",true)}
+  srv.busy=false;if(srv.again){srv.again=false;push(false)}}
 
 /* ---------- data shaping ---------- */
 const DEFVIS={amour:"sensible","santé":"sensible",traitement:"sensible",substance:"sensible",soin:"sensible","amitié":"perso",famille:"perso",ressenti:"perso",animal:"perso",sport:"perso"};
@@ -420,7 +442,7 @@ function merge(parts,label){const got={};for(const p of parts)if(p&&!got[p.kind]
   if(!got.persons){lst.textContent="Je n'ai pas trouvé l'onglet des personnes (1re colonne « Qui »). Trouvé : "+(Object.keys(got).join(", ")||"rien")+".";return false}
   PERSONS=got.persons;EVENTS=got.events||[];CERCLE=got.cercle||{};
   srcEl.textContent="Données : "+label+" ("+PERSONS.length+" persos, "+cleanEvents(EVENTS).length+" souvenirs)";
-  lsSet("ring-data",JSON.stringify({label,persons:PERSONS,events:cleanEvents(EVENTS),cercle:CERCLE}));ldr.hidden=true;build();return true}
+  lsSet("ring-data",JSON.stringify({label,persons:PERSONS,events:cleanEvents(EVENTS),cercle:CERCLE}));ldr.hidden=true;build();save();return true}
 document.getElementById("ldgo").onclick=async()=>{const us=["u1","u2"].map(i=>document.getElementById(i).value.trim()).filter(Boolean);if(!us.length){lst.textContent="Colle au moins une adresse.";return}
   lsSet("ring-urls",JSON.stringify(us));lst.textContent="Lecture de la feuille…";
   try{const parts=(await Promise.all(us.map(readUrl))).flat();merge(parts,"Google Sheets, "+new Date().toLocaleDateString("fr-FR"))}catch(e){lst.textContent="Échec : "+e.message}};
@@ -431,10 +453,18 @@ ldr.addEventListener("dragover",e=>{e.preventDefault();ldr.classList.add("drop")
 ldr.addEventListener("drop",e=>{e.preventDefault();ldr.classList.remove("drop");onFiles(e.dataTransfer.files)});
 document.getElementById("ldex").onclick=async()=>{try{const r=await fetch("data.example.json");merge(fromJson(await r.json()),"exemple fictif")}catch{lst.textContent="Exemple introuvable."}};
 document.getElementById("reload").onclick=()=>{ldr.hidden=!ldr.hidden;if(!ldr.hidden)ldr.scrollIntoView({block:"nearest"})};
-document.getElementById("ldclear").onclick=()=>{try{localStorage.removeItem("ring-data")}catch{}PERSONS=[];EVENTS=[];CERCLE={};sel=null;build();openSheet(null);srcEl.textContent="Aucune donnée chargée";lst.textContent="Données effacées de ce navigateur (tes associations sont gardées)."};
+document.getElementById("ldclear").onclick=()=>{try{localStorage.removeItem("ring-data")}catch{}setTimeout(save,0);PERSONS=[];EVENTS=[];CERCLE={};sel=null;build();openSheet(null);srcEl.textContent="Aucune donnée chargée";lst.textContent="Données effacées de ce navigateur (tes associations sont gardées)."};
 try{const u=JSON.parse(lsGet("ring-urls")||"[]");u.forEach((v,i)=>{const el=document.getElementById("u"+(i+1));if(el)el.value=v})}catch{}
 try{const d=JSON.parse(lsGet("ring-data")||"null");if(d&&Array.isArray(d.persons)){PERSONS=d.persons;EVENTS=d.events||[];CERCLE=d.cercle||{};srcEl.textContent="Données : "+d.label+" ("+PERSONS.length+" persos)";ldr.hidden=true}else{srcEl.textContent="Aucune donnée chargée"}}catch{}
 build();
+(async()=>{try{const r=await fetch("/api/state",{cache:"no-store"});if(!r.ok||!/json/.test(r.headers.get("Content-Type")||""))return;const cur=await r.json();srv.on=true;
+  let localAt=0;try{localAt=+localStorage.getItem("ring-local-at")||0}catch{}
+  if(cur&&cur.at){srv.at=cur.at;srv.synced=JSON.parse(JSON.stringify(cur.assoc||{}));const localNewer=localAt>cur.at&&hasA(state);
+    state=localNewer?Object.assign({},cur.assoc||{},Object.fromEntries(Object.entries(state).filter(([,x])=>hasA({x})))):Object.assign({},state,cur.assoc||{});
+    if(cur.data&&(!dataPayload()||!localNewer))applyRemoteData(cur.data);
+    try{localStorage.setItem("ring-rpg",JSON.stringify(state))}catch{}srv.ready=true;build();
+    if(localNewer)push(false);else setSync("fiches chargées depuis le serveur")}
+  else{srv.ready=true;if(hasA(state)||dataPayload())push(false);else setSync("sauvegarde sur le serveur active")}}catch{}})();
 document.fonts&&document.fonts.load('8px "Press Start 2P"').then(draw);
 draw();
 }
