@@ -62,6 +62,10 @@ input,textarea{font-size:20px;padding:6px 8px;width:100%}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 details{margin-top:12px}summary{cursor:pointer;color:var(--c)}
 .small{font-size:17px;color:#aaa}
+.rank{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px 18px}@media(max-width:600px){.rank{grid-template-columns:minmax(0,1fr)}}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.rank button{width:100%;min-height:40px;display:grid;grid-template-columns:1.8em minmax(0,1fr) auto 14px;gap:8px;align-items:center;text-align:left}
+.rank .nb{color:var(--c)}.rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank .sw{width:12px;height:12px;border:1px solid #fff}
 .relbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}.relbar .hint{flex:1 1 260px}
 #relbtn{border-color:var(--m);color:var(--m);font-family:"Press Start 2P";font-size:11px}#fichebtn,#colbtn{font-family:"Press Start 2P";font-size:11px}
 .mob{display:none}.tomap{margin-bottom:10px}
@@ -153,6 +157,11 @@ summary{color:var(--c)}
 </main>
 
 <section class="grim">
+  <div class="win" id="rankwin" style="margin-bottom:14px">
+    <h2>CLASSEMENT DES RELATIONS</h2>
+    <div class="rank"><div><h3>TOP 10</h3><ol id="top"></ol></div><div><h3>BOTTOM 5</h3><ol id="bot"></ol></div></div>
+    <p class="small" id="rankhint" hidden>Ta fiche « Moi » est vide : tout le monde est à 50. Remplis tes traits et profils pour un vrai classement.</p>
+  </div>
   <div class="win">
     <h2>GRIMOIRE</h2>
     <div class="add" style="margin:0 0 10px"><input id="q" placeholder="Chercher un nom, un signe…" aria-label="Chercher"></div>
@@ -400,7 +409,15 @@ function renderFilters(){const cnt=k=>people.filter(p=>{const s=state[p.name];re
   const none=people.filter(p=>{const s=state[p.name];return !s||!Object.keys(s.p).length}).length;
   filEl.innerHTML=`<button class="chip ${!filter?"on":""}" data-f="">Tous ${people.length}</button>`+PROFS.map(([k,l])=>`<button class="chip ${filter===k?"on":""}" data-f="${k}">${l} ${cnt(k)}</button>`).join("")+`<button class="chip ${filter==="none"?"on":""}" data-f="none">Sans profil ${none}</button>`;
   filEl.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f||null;renderFilters();renderList();draw()})}
-function renderList(){listEl.innerHTML=people.map((p,i)=>{const s=state[p.name];const ps=s?Object.entries(s.p).map(([k,v])=>k+(v===2?"!":"?")).join(" "):"";
+function renderRank(){const win=document.getElementById("rankwin"),me=people.find(x=>x.name==="Moi"),others=people.filter(p=>p.name!=="Moi");
+  win.hidden=!me||!others.length;if(win.hidden)return;
+  const sc=others.map(p=>({p,v:relScore(p)})).sort((a,b)=>b.v-a.v||a.p.name.localeCompare(b.p.name));
+  const li=(x,i)=>`<li><button data-r="${esc(x.p.name)}"><span class="nb">${i}</span><span class="nm">${esc(x.p.name)}</span><span>${x.v}%</span><span class="sw" style="background:${relCol(x.v)}"></span></button></li>`;
+  document.getElementById("top").innerHTML=sc.slice(0,10).map((x,i)=>li(x,i+1)).join("");
+  document.getElementById("bot").innerHTML=sc.slice(-5).reverse().map((x,i)=>li(x,sc.length-i)).join("");
+  const ms=st("Moi");document.getElementById("rankhint").hidden=!!(ms.t.length||Object.keys(ms.p).length);
+  win.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const p=people.find(x=>x.name===b.dataset.r);if(!p)return;goTo(p);openRel(p);sheet.scrollIntoView({block:stacked()?"start":"nearest",behavior:RM?"auto":"smooth"})})}
+function renderList(){renderRank();listEl.innerHTML=people.map((p,i)=>{const s=state[p.name];const ps=s?Object.entries(s.p).map(([k,v])=>k+(v===2?"!":"?")).join(" "):"";
   return`<button data-i="${i}" class="${match(p)?"":"dim"} ${sel&&sel.name===p.name?"sel":""}"><span>${esc(p.name)}</span><span class="s">${esc(ps||AB[SIGNS.indexOf(p.sign)]||"")}</span></button>`}).join("");
   listEl.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const p=people[+b.dataset.i];goTo(p);openSheet(p);sheet.scrollIntoView({block:stacked()?"start":"nearest",behavior:RM?"auto":"smooth"})})}
 document.getElementById("q").oninput=e=>{query=e.target.value;renderList();draw()};
