@@ -66,6 +66,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--c)}
 .rank{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px 18px}@media(max-width:600px){.rank{grid-template-columns:minmax(0,1fr)}}
 .rank ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
 .rank button{width:100%;min-height:40px;display:grid;grid-template-columns:1.8em minmax(0,1fr) auto 14px;gap:8px;align-items:center;text-align:left}
+.rank2{margin-top:6px}
+.rank.rank2 button{grid-template-columns:16px minmax(0,1.6fr) minmax(40px,1fr) 2.4em}.rank2 button>span:nth-child(4){text-align:right}.rank2 img{width:14px;height:14px;image-rendering:pixelated}
+.rank2 .bar{height:9px}.rank2 .n{color:var(--c);font-size:.8em}
 .rank .nb{color:var(--c)}.rank .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank .sw{width:12px;height:12px;border:1px solid #fff}
 .relbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}.relbar .hint{flex:1 1 260px}
 #relbtn{border-color:var(--m);color:var(--m);font-family:"Press Start 2P";font-size:11px}#fichebtn,#colbtn{font-family:"Press Start 2P";font-size:11px}
@@ -116,6 +119,7 @@ button:hover::before,button:focus-visible::before{content:"";position:absolute;l
 #relbtn{border-color:var(--m);color:var(--m)}
 #relbtn,#fichebtn,#colbtn{font-size:15px}
 summary{color:var(--c)}
+.rank2 button>span:nth-child(4){font-family:"VT323",ui-monospace,monospace;font-weight:400;font-size:25px;letter-spacing:0}
 /* chiffres : VT323, dont le 5 ne se confond ni avec un S ni avec un 8 (contrairement à Pixelify Sans) */
 .rel .pct,.stat>span:last-child,.rank .nb,.rank button>span:nth-child(3),.mem time{font-family:"VT323",ui-monospace,monospace;font-weight:400;letter-spacing:0}
 .rel .pct{font-size:clamp(52px,11vw,68px)}.stat>span:last-child,.rank .nb,.rank button>span:nth-child(3){font-size:25px}.mem time{font-size:21px}
@@ -165,6 +169,8 @@ summary{color:var(--c)}
   <div class="win" id="rankwin" style="margin-bottom:14px">
     <h2>CLASSEMENT DES RELATIONS</h2>
     <div class="rank"><div><h3>TOP 10</h3><ol id="top"></ol></div><div><h3>BOTTOM 5</h3><ol id="bot"></ol></div></div>
+    <div class="rank rank2"><div><h3>PAR SIGNE</h3><ol id="bysign"></ol></div><div><h3>PAR ASCENDANT</h3><ol id="byasc"></ol></div></div>
+    <p class="small">Moyenne des scores de relation des persos de chaque signe (n = nombre de persos). Toucher un signe filtre la carte et le grimoire.</p>
     <p class="small" id="rankhint" hidden>Ta fiche « Moi » est vide : tout le monde est à 50. Remplis tes traits et profils pour un vrai classement.</p>
   </div>
   <div class="win">
@@ -285,6 +291,8 @@ function sprite(g,x,y,p,bob,me){x=Math.round(x-3);y=Math.round(y-4-bob);const e=
   const ps=Object.values((state[p.name]||{}).p||{});if(ps.length){r(6,-1,2,2,ps.includes(2)?K.m:K.w)}}
 /* pictos des signes (7x7, dessin maison) */
 const GLYPH={"Bélier": [".##.##.", "#..#..#", "#..#..#", "...#...", "...#...", "...#...", "...#..."], "Taureau": ["#.....#", ".#...#.", "..###..", ".#...#.", "#.....#", ".#...#.", "..###.."], "Gémeaux": ["#######", ".#...#.", ".#...#.", ".#...#.", ".#...#.", ".#...#.", "#######"], "Cancer": ["..####.", ".#....#", ".##....", "...#...", "....##.", "#....#.", ".####.."], "Lion": [".###...", "#...#..", "#...#..", ".#..#..", "....#..", "....#.#", ".....#."], "Vierge": ["#.#.#..", "##.##..", "#..#.#.", "#..#.##", "#..#.#.", "#..#.#.", ".....#."], "Balance": [".......", "..###..", ".#...#.", "##...##", ".......", "#######", "......."], "Scorpion": ["#.#.#..", "##.##..", "#..#.#.", "#..#.#.", "#..#.#.", "#..#..#", ".....##"], "Sagittaire": ["...####", ".....##", "....#.#", "#..#...", ".##....", ".##....", "#..#..."], "Capricorne": ["#...#..", ".#.#.#.", ".#.#.#.", "..#..#.", ".....##", "....#.#", ".....#."], "Verseau": [".......", ".#.#.#.", "#.#.#.#", ".......", ".#.#.#.", "#.#.#.#", "......."], "Poissons": ["#.....#", ".#...#.", ".#...#.", "#######", ".#...#.", ".#...#.", "#.....#"]};
+const glyphCache={};function glyphURL(sign){if(glyphCache[sign])return glyphCache[sign];const c=document.createElement("canvas");c.width=c.height=7;const g=c.getContext("2d");g.fillStyle="#fff";
+  (GLYPH[sign]||[]).forEach((row,j)=>{for(let i=0;i<7;i++)if(row[i]==="#")g.fillRect(i,j,1,1)});return glyphCache[sign]=c.toDataURL()}
 function glyph(sign,x,y,c){const g=GLYPH[sign];if(!g)return;g.forEach((row,j)=>{for(let i=0;i<7;i++)if(row[i]==="#")R(x+i,y+j,1,1,c)})}
 function match(p){if(filter){const s=state[p.name];if(filter==="none"){if(s&&Object.keys(s.p).length)return false}else if(!s||!s.p[filter])return false}
   if(query){const q=norm(query);if(!norm(p.name+" "+p.sign+" "+p.asc+" "+p.rel).includes(q))return false}return true}
@@ -420,6 +428,14 @@ function renderRank(){const win=document.getElementById("rankwin"),me=people.fin
   const li=(x,i)=>`<li><button data-r="${esc(x.p.name)}"><span class="nb">${i}</span><span class="nm">${esc(x.p.name)}</span><span>${x.v}%</span><span class="sw" style="background:${relCol(x.v)}"></span></button></li>`;
   document.getElementById("top").innerHTML=sc.slice(0,10).map((x,i)=>li(x,i+1)).join("");
   document.getElementById("bot").innerHTML=sc.slice(-5).reverse().map((x,i)=>li(x,sc.length-i)).join("");
+  /* moyenne par signe et par ascendant */
+  const group=key=>{const g={};for(const x of sc){const k=x.p[key];if(SIGNS.includes(k))(g[k]||(g[k]=[])).push(x.v)}
+    return Object.entries(g).map(([k,v])=>({k,n:v.length,v:Math.round(v.reduce((a,b)=>a+b,0)/v.length)})).sort((a,b)=>b.v-a.v||b.n-a.n)};
+  const gl=(k,v)=>`<li><button data-s="${esc(k.k)}"><img alt="" src="${glyphURL(k.k)}"><span class="nm">${esc(k.k)} <span class="n">n=${k.n}</span></span><span class="bar"><i style="width:${k.v}%;background:${relCol(k.v)}"></i></span><span>${k.v}%</span></button></li>`;
+  const bs=group("sign"),ba=group("asc");
+  document.getElementById("bysign").innerHTML=bs.map(gl).join("")||'<li class="small">aucun signe connu</li>';
+  document.getElementById("byasc").innerHTML=ba.map(gl).join("")||'<li class="small">aucun ascendant connu</li>';
+  win.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const q=document.getElementById("q");q.value=b.dataset.s;query=b.dataset.s;renderList();draw();document.querySelector(".map").scrollIntoView({block:"start",behavior:RM?"auto":"smooth"})});
   const ms=st("Moi");document.getElementById("rankhint").hidden=!!(ms.t.length||Object.keys(ms.p).length);
   win.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const p=people.find(x=>x.name===b.dataset.r);if(!p)return;goTo(p);openRel(p);sheet.scrollIntoView({block:stacked()?"start":"nearest",behavior:RM?"auto":"smooth"})})}
 function renderList(){renderRank();listEl.innerHTML=people.map((p,i)=>{const s=state[p.name];const ps=s?Object.entries(s.p).map(([k,v])=>k+(v===2?"!":"?")).join(" "):"";
