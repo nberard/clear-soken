@@ -253,19 +253,20 @@ function traits(a,b,dom){const ta=st(a.name).t,tb=st(b.name).t;if(!ta.length&&!t
   if(dom[0]==="proj"&&ta.includes("chaotique")&&tb.includes("chaotique"))bonus-=6;
   return{v:Math.max(5,Math.min(100,20+80*(.35*jac+.35*close+.3*lvl)+bonus)),known:ta.length>0&&tb.length>0,sh,comp}}
 function relation(a,b){const as=astro(a,b),pr=profs(a,b),ea=ELEM[a.sign],eb=ELEM[b.sign];let tr0=null;
-  const doms=DOMS.map(d=>{const adj=((d[3][ea]||0)+(d[3][eb]||0))/2;const pc=d[0]==="comm"?(pr.sh.length?6:pr.mix?-6:0):d[0]==="fun"&&pr.sh.includes("TDAH")?6:0;
+  const fam=String(b.rel).startsWith("famille");
+  const doms=DOMS.filter(d=>!(fam&&d[0]==="amour")).map(d=>{const adj=((d[3][ea]||0)+(d[3][eb]||0))/2;const pc=d[0]==="comm"?(pr.sh.length?6:pr.mix?-6:0):d[0]==="fun"&&pr.sh.includes("TDAH")?6:0;
     const tr=traits(a,b,d);tr0=tr0||tr;const v=Math.round(.25*Math.max(0,Math.min(100,as.v+adj))+.25*Math.max(0,Math.min(100,pr.v+pc))+.5*tr.v);return{k:d[0],l:d[1],v}});
   const g=Math.round(doms.reduce((t,d)=>t+d.v,0)/doms.length);return{g,doms,as,pr,tr:tr0}}
 const VERD=[[85,"Âmes jumelles"],[72,"Duo légendaire"],[60,"Belle alchimie"],[48,"Ça se travaille"],[35,"Montagnes russes"],[0,"Choc des planètes"]];
-function openRel(p){const me=people.find(x=>x.name==="Moi");if(!me||p.name==="Moi")return;sel=p;const r=relation(me,p),fam=String(p.rel).startsWith("famille");
+function openRel(p){const me=people.find(x=>x.name==="Moi");if(!me||p.name==="Moi")return;sel=p;const r=relation(me,p);
   const best=[...r.doms].sort((x,y)=>y.v-x.v)[0],worst=[...r.doms].sort((x,y)=>x.v-y.v)[0],tr=r.tr,ms=st("Moi");
   const why=[`<b>Astres (1/4)</b> : ${esc(r.as.txt)}.`,`<b>Profils (1/4)</b> : ${esc(r.pr.txt)}.`,
     `<b>Traits (1/2)</b> : ${tr.known?(tr.sh.length?"vous partagez "+esc(tr.sh.join(", ")):"aucun trait en commun")+(tr.comp.length?" ; "+tr.comp.map(([x,y])=>esc(x)+" / "+esc(y)).join(", ")+" : vous vous équilibrez":""):"remplis les traits des deux fiches pour un score plus juste"}.`];
   sheet.innerHTML=`<div class="rel"><h2>RELATION</h2>
   <div class="meta">Toi (${esc(AB[SIGNS.indexOf(me.sign)]||"?")}) + ${esc(p.name)} (${esc(AB[SIGNS.indexOf(p.sign)]||"?")})${p.rel?" · "+esc(p.rel):""}</div>
   <div class="big"><span class="pct">${r.g}%</span><div><div class="verdict">${VERD.find(v=>r.g>=v[0])[1]}</div><div class="blocks">${Array.from({length:10},(_,i)=>`<i class="${i<Math.round(r.g/10)?"f":""}"></i>`).join("")}</div></div></div>
-  ${r.doms.map(d=>`<div class="stat"><span>${d.k==="amour"&&fam?"Tendresse":d.l}</span><span class="bar"><i style="width:${d.v}%"></i></span><span>${d.v}</span></div>`).join("")}
-  <h3>POINT FORT · POINT FAIBLE</h3><p style="margin:0">${esc(best.k==="amour"&&fam?"Tendresse":best.l)} ${best.v}% · ${esc(worst.k==="amour"&&fam?"Tendresse":worst.l)} ${worst.v}%</p>
+  ${r.doms.map(d=>`<div class="stat"><span>${d.l}</span><span class="bar"><i style="width:${d.v}%"></i></span><span>${d.v}</span></div>`).join("")}
+  <h3>POINT FORT · POINT FAIBLE</h3><p style="margin:0">${esc(best.l)} ${best.v}% · ${esc(worst.l)} ${worst.v}%</p>
   <h3>POURQUOI</h3><ul class="why">${why.map(w=>`<li>${w}</li>`).join("")}</ul>
   ${!ms.t.length&&!Object.keys(ms.p).length?'<p class="small">Ta propre fiche est vide : clique sur toi (au centre) pour la remplir, les scores seront plus justes.</p>':""}
   <p class="small">Pour le fun : astro 1/4, profils supposés 1/4, traits 1/2.</p>
