@@ -115,6 +115,10 @@ button:hover::before,button:focus-visible::before{content:"";position:absolute;l
 #relbtn{border-color:var(--m);color:var(--m)}
 #relbtn,#fichebtn,#colbtn{font-size:15px}
 summary{color:var(--c)}
+/* chiffres : VT323, dont le 5 ne se confond ni avec un S ni avec un 8 (contrairement à Pixelify Sans) */
+.rel .pct,.stat>span:last-child,.rank .nb,.rank button>span:nth-child(3),.mem time{font-family:"VT323",ui-monospace,monospace;font-weight:400;letter-spacing:0}
+.rel .pct{font-size:clamp(52px,11vw,68px)}.stat>span:last-child,.rank .nb,.rank button>span:nth-child(3){font-size:25px}.mem time{font-size:21px}
+.stat{grid-template-columns:5.5em 1fr 2.2em}.rel .stat{grid-template-columns:8.6em 1fr 2.2em}.rank button{grid-template-columns:2.2em minmax(0,1fr) auto 14px}
 
 </style>
 </head>
