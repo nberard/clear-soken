@@ -42,6 +42,11 @@ seulement pour les contacts hors famille), le point fort, le point faible et le 
 - traits : traits partagés, proximité des stats, niveau des deux sur les stats du domaine, traits complémentaires
   (sociable / timide…) et quelques bonus par domaine (drôle, gamer, geek pour la complicité ; loyal pour la confiance…).
 
+Le score brut tombe presque toujours entre 45 et 65 ; son écart à 50 est donc doublé (55 → 60, 45 → 40, borné
+entre 0 et 100) pour que les relations se distinguent. Le bouton « Couleurs : relation » colore chaque perso selon son
+score global avec « moi », par tranche de 5 (rouge sombre sous 30, jaune vers 50, vert, cyan, magenta à 80 et plus),
+avec la légende dessinée au centre de la roue ; « Couleurs : éléments » revient aux couleurs feu / eau / air / terre.
+
 Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
 plus justes.
 
