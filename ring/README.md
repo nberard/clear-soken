@@ -46,7 +46,8 @@ Le score brut tombe presque toujours entre 45 et 65 ; son écart à 50 est donc 
 borné entre 0 et 100). Les bonus de traits sont plafonnés à ±12 par domaine, et une paire complémentaire ne compte
 que si elle est vraiment partagée entre les deux (l'un sociable sans être timide, l'autre timide sans être sociable) pour que les relations se distinguent. Le bouton « Couleurs : relation » colore chaque perso selon son
 score global avec « moi », par tranche de 5 (rouge sombre sous 30, jaune vers 50, vert, cyan, bleu, puis violet à 80, magenta à 85, rose à 90 et blanc à 95 et plus),
-avec la légende dessinée au centre de la roue ; « Couleurs : éléments » revient aux couleurs feu / eau / air / terre.
+avec au centre de la roue la légende : une bande des couleurs, et par-dessus, en transparence, la répartition des
+scores du cercle (barres par tranche de 5 et courbe) ; « Couleurs : éléments » revient aux couleurs feu / eau / air / terre.
 
 Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
 plus justes.
