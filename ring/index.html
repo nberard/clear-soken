@@ -210,7 +210,7 @@ function build(){
 let W=320,H=200,CX=160,CY=102,RX=138,RY=84,houses=[];
 /* téléphone (carte étroite) : carte en portrait 220x330, la roue devient une ellipse verticale */
 function setDims(){const port=(cv.parentElement.clientWidth||600)<560,nw=port?220:320;if(nw===W&&houses.length)return false;
-  W=nw;H=port?330:200;CX=W/2;CY=port?H/2:102;RX=port?96:138;RY=port?146:84;cv.width=W;cv.height=H;cv.style.aspectRatio=W+"/"+H;
+  W=nw;H=port?330:200;CX=W/2;CY=port?H/2:103;RX=port?96:138;RY=port?142:82;cv.width=W;cv.height=H;cv.style.aspectRatio=W+"/"+H;
   houses=SIGNS.map((s,i)=>{const a=Math.PI+i*Math.PI/6;return{s,i,x:Math.round(CX+RX*Math.cos(a)),y:Math.round(CY-RY*Math.sin(a)),a}});return true}
 function layout(){const by={};for(const p of people){if(p.name==="Moi")continue;(by[p.sign]||(by[p.sign]=[])).push(p)}
   for(const h of houses){const g=by[h.s]||[];const bx=CX+(RX-38)*Math.cos(h.a),by2=CY-(RY-26)*Math.sin(h.a);const cols=g.length>4?3:2;
@@ -241,6 +241,9 @@ function sprite(g,x,y,p,bob,me){x=Math.round(x-3);y=Math.round(y-4-bob);const e=
   if(!me&&colorMode==="rel"&&p.name!=="Moi")r(1,3,5,4,relCol(relScore(p)));
   r(0,3+(bob?1:0),1,2,K.w);r(6,3+(bob?0:1),1,2,K.w);r(2,7,1,2,K.c);r(4,7,1,2,K.c);
   const ps=Object.values((state[p.name]||{}).p||{});if(ps.length){r(6,-1,2,2,ps.includes(2)?K.m:K.w)}}
+/* pictos des signes (7x7, dessin maison) */
+const GLYPH={"Bélier": [".##.##.", "#..#..#", "#..#..#", "...#...", "...#...", "...#...", "...#..."], "Taureau": ["#.....#", ".#...#.", "..###..", ".#...#.", "#.....#", ".#...#.", "..###.."], "Gémeaux": ["#######", ".#...#.", ".#...#.", ".#...#.", ".#...#.", ".#...#.", "#######"], "Cancer": ["..####.", ".#....#", ".##....", "...#...", "....##.", "#....#.", ".####.."], "Lion": [".###...", "#...#..", "#...#..", ".#..#..", "....#..", "....#.#", ".....#."], "Vierge": ["#.#.#..", "##.##..", "#..#.#.", "#..#.##", "#..#.#.", "#..#.#.", ".....#."], "Balance": [".......", "..###..", ".#...#.", "##...##", ".......", "#######", "......."], "Scorpion": ["#.#.#..", "##.##..", "#..#.#.", "#..#.#.", "#..#.#.", "#..#..#", ".....##"], "Sagittaire": ["...####", ".....##", "....#.#", "#..#...", ".##....", ".##....", "#..#..."], "Capricorne": ["#...#..", ".#.#.#.", ".#.#.#.", "..#..#.", ".....##", "....#.#", ".....#."], "Verseau": [".......", ".#.#.#.", "#.#.#.#", ".......", ".#.#.#.", "#.#.#.#", "......."], "Poissons": ["#.....#", ".#...#.", ".#...#.", "#######", ".#...#.", ".#...#.", "#.....#"]};
+function glyph(sign,x,y,c){const g=GLYPH[sign];if(!g)return;g.forEach((row,j)=>{for(let i=0;i<7;i++)if(row[i]==="#")R(x+i,y+j,1,1,c)})}
 function match(p){if(filter){const s=state[p.name];if(filter==="none"){if(s&&Object.keys(s.p).length)return false}else if(!s||!s.p[filter])return false}
   if(query){const q=norm(query);if(!norm(p.name+" "+p.sign+" "+p.asc+" "+p.rel).includes(q))return false}return true}
 let tick=0,near=null;const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -250,9 +253,9 @@ function draw(){R(0,0,W,H,K.k);
   for(let t=0;t<12;t++){const a=Math.PI+t*Math.PI/6+Math.PI/12;for(let r=0;r<1;r+=.08)R(CX+RX*(.22+r*.87)*Math.cos(a),CY-RY*(.21+r*.86)*Math.sin(a),1,1,K.d)}
   ctx.font='8px "Press Start 2P"';ctx.textAlign="center";ctx.textBaseline="top";
   for(const h of houses){const e=ELEM[h.s];const col=e==="feu"?K.m:e==="eau"?K.c:K.w;
-    for(let j=0;j<5;j++)R(h.x-2-j,h.y-9+j,5+2*j,1,col);R(h.x-6,h.y-4,13,7,K.w);R(h.x-1,h.y-1,3,4,K.k);
-    if(e==="terre")for(let j=0;j<5;j++)for(let i=-2-j;i<3+j;i+=2)R(h.x+i+(j%2),h.y-9+j,1,1,K.m);
-    ctx.fillStyle=col;const ty=h.y<CY?h.y-19:h.y+6;ctx.fillText(AB[h.i],h.x,ty)}
+    for(let j=0;j<6;j++)R(h.x-2-j,h.y-11+j,5+2*j,1,col);R(h.x-7,h.y-5,15,9,K.w);glyph(h.s,h.x-3,h.y-4,K.k);
+    if(e==="terre")for(let j=0;j<6;j++)for(let i=-2-j;i<3+j;i+=2)R(h.x+i+(j%2),h.y-11+j,1,1,K.m);
+    ctx.fillStyle=col;const ty=h.y<CY?h.y-21:h.y+7;ctx.fillText(AB[h.i],h.x,ty)}
   if(colorMode==="rel")legend();else R(CX-9,CY-1,19,3,K.d);
   near=null;let nd=14;
   for(const p of people){if(p.name==="Moi")continue;const d=Math.hypot(p.x-hero.x,p.y-hero.y);if(d<nd){nd=d;near=p}}
