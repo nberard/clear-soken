@@ -186,11 +186,11 @@ addEventListener("resize",()=>{if(setDims()){layout();goTo(pin);draw()}});
 const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x|0,y|0,w,h)};
 const bodyCol=e=>e==="feu"?K.m:e==="eau"?K.c:K.w;
 /* couleur des persos selon le score de relation avec « moi », par tranche de 5 */
-const RSCALE=[[80,"#ff55ff","80+"],[75,"#5599ff","75"],[70,"#55ffff","70"],[65,"#00aa55","65"],[60,"#55ff55","60"],[55,"#ccff55","55"],
+const RSCALE=[[95,"#ffffff","95+"],[90,"#ffaaff","90"],[85,"#ff55ff","85"],[80,"#aa00aa","80"],[75,"#5599ff","75"],[70,"#55ffff","70"],[65,"#00aa55","65"],[60,"#55ff55","60"],[55,"#ccff55","55"],
   [50,"#ffff55","50"],[45,"#ffaa00","45"],[40,"#aa5500","40"],[35,"#ff7733","35"],[30,"#ff5555","30"],[0,"#aa0000","<30"]];
 const relCol=v=>RSCALE.find(x=>v>=x[0])[1];
 function relScore(p){if(!relCache){relCache={};const me=people.find(x=>x.name==="Moi");if(me)for(const q of people)if(q.name!=="Moi")relCache[q.name]=relation(me,q).g}return relCache[p.name]??50}
-function legend(){const port=W<300,cols=port?2:3,rows=Math.ceil(RSCALE.length/cols),rh=port?11:9,cw=38,x0=Math.round(CX-cols*cw/2),y0=Math.round(CY-rows*rh/2);
+function legend(){const port=W<300,cols=port?2:3,rows=Math.ceil(RSCALE.length/cols),rh=port?10:9,cw=38,x0=Math.round(CX-cols*cw/2),y0=Math.round(CY-rows*rh/2);
   ctx.globalAlpha=.85;ctx.textAlign="left";ctx.textBaseline="top";
   RSCALE.forEach(([,c,l],i)=>{const col=Math.floor(i/rows),row=i%rows,x=x0+col*cw,y=y0+row*rh;R(x,y,6,6,c);ctx.fillStyle=K.w;ctx.fillText(l,x+9,y-1)});
   ctx.globalAlpha=1;ctx.textAlign="center"}
