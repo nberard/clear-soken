@@ -476,7 +476,11 @@ document.getElementById("ldgo").onclick=async()=>{const us=["u1","u2"].map(i=>do
   lsSet("ring-urls",JSON.stringify(us));lst.textContent="Lecture de la feuille…";
   try{const parts=(await Promise.all(us.map(readUrl))).flat();merge(parts,"Google Sheets, "+new Date().toLocaleDateString("fr-FR"))}catch(e){lst.textContent="Échec : "+e.message}};
 async function onFiles(fs){if(!fs||!fs.length)return;lst.textContent="Lecture…";
-  try{const parts=(await Promise.all([...fs].map(readFile))).flat();merge(parts,[...fs].map(f=>f.name).join(" + ").slice(0,60))}catch(e){lst.textContent="Fichier illisible : "+e.message}}
+  /* une sauvegarde de fiches ({"Moi":{"t":…,"p":…}}) choisie ici est importée comme avec Grimoire → Sauvegarde */
+  const rest=[];for(const f of fs){if(/\.(json|txt)$/i.test(f.name)){const t=await f.text();let o=null;try{o=JSON.parse(t)}catch{}
+    if(!(o&&Array.isArray(o.persons))&&parseSave(t)){importSave(t,"depuis "+f.name);lst.textContent=savest.textContent;continue}}rest.push(f)}
+  if(!rest.length){if(people.length)ldr.hidden=true;return}
+  try{const parts=(await Promise.all(rest.map(readFile))).flat();merge(parts,rest.map(f=>f.name).join(" + ").slice(0,60))}catch(e){lst.textContent="Fichier illisible : "+e.message}}
 document.getElementById("ldf").onchange=e=>onFiles(e.target.files);
 ldr.addEventListener("dragover",e=>{e.preventDefault();ldr.classList.add("drop")});ldr.addEventListener("dragleave",()=>ldr.classList.remove("drop"));
 ldr.addEventListener("drop",e=>{e.preventDefault();ldr.classList.remove("drop");onFiles(e.dataTransfer.files)});
