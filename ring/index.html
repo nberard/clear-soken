@@ -190,10 +190,16 @@ const RSCALE=[[95,"#ffffff","95+"],[90,"#ffaaff","90"],[85,"#ff55ff","85"],[80,"
   [50,"#ffff55","50"],[45,"#ffaa00","45"],[40,"#aa5500","40"],[35,"#ff7733","35"],[30,"#ff5555","30"],[0,"#aa0000","<30"]];
 const relCol=v=>RSCALE.find(x=>v>=x[0])[1];
 function relScore(p){if(!relCache){relCache={};const me=people.find(x=>x.name==="Moi");if(me)for(const q of people)if(q.name!=="Moi")relCache[q.name]=relation(me,q).g}return relCache[p.name]??50}
-function legend(){const port=W<300,cols=port?2:3,rows=Math.ceil(RSCALE.length/cols),rh=port?10:9,cw=38,x0=Math.round(CX-cols*cw/2),y0=Math.round(CY-rows*rh/2);
-  ctx.globalAlpha=.85;ctx.textAlign="left";ctx.textBaseline="top";
-  RSCALE.forEach(([,c,l],i)=>{const col=Math.floor(i/rows),row=i%rows,x=x0+col*cw,y=y0+row*rh;R(x,y,6,6,c);ctx.fillStyle=K.w;ctx.fillText(l,x+9,y-1)});
-  ctx.globalAlpha=1;ctx.textAlign="center"}
+/* légende = répartition : barres translucides (nombre de persos par tranche de 5) + courbe, sur une bande de couleurs */
+function legend(){const port=W<300,asc=[...RSCALE].reverse(),bw=port?5:6,w=asc.length*bw,hh=port?56:28,x0=Math.round(CX-w/2),yb=Math.round(CY+(port?20:8));
+  const cnt=asc.map(()=>0);for(const p of people){if(p.name==="Moi")continue;const v=relScore(p);let i=asc.length-1;while(i>0&&v<asc[i][0])i--;cnt[i]++}
+  const mx=Math.max(1,...cnt);
+  ctx.globalAlpha=.35;asc.forEach(([,c],i)=>{const h=Math.round(cnt[i]/mx*hh);if(h)R(x0+i*bw,yb-h,bw-1,h,c)});
+  ctx.globalAlpha=.75;ctx.strokeStyle=K.w;ctx.lineWidth=1;ctx.beginPath();
+  asc.forEach((_,i)=>{const x=x0+i*bw+bw/2,y=yb-cnt[i]/mx*hh+.5;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+  ctx.globalAlpha=1;asc.forEach(([,c],i)=>R(x0+i*bw,yb+2,bw,4,c));
+  ctx.globalAlpha=.85;ctx.fillStyle=K.w;ctx.textBaseline="top";ctx.textAlign="left";ctx.fillText("<30",x0-2,yb+8);
+  ctx.textAlign="right";ctx.fillText("95+",x0+w+2,yb+8);ctx.textAlign="center";ctx.fillText("60",x0+7*bw+bw/2,yb+8);ctx.globalAlpha=1}
 function sprite(g,x,y,p,bob,me){x=Math.round(x-3);y=Math.round(y-4-bob);const e=ELEM[p.sign]||"air";const hair=(p.h>>3)%2?K.m:K.c;const b=me?K.m:bodyCol(e);const f=p.sex==="Féminin";
   const r=(a,b2,w,h,c)=>{g.fillStyle=c;g.fillRect(x+a,y+b2,w,h)};
   r(1,0,5,1,hair);r(1,1,5,2,K.w);r(2,2,1,1,K.k);r(4,2,1,1,K.k);if(f){r(1,1,1,3,hair);r(5,1,1,3,hair)}else if((p.h>>5)%2)r(1,1,1,1,hair),r(5,1,1,1,hair);
