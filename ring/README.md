@@ -49,6 +49,9 @@ score global avec « moi », par tranche de 5 (rouge sombre sous 30, jaune vers 
 avec au centre de la roue la légende : une bande des couleurs, et par-dessus, en transparence, la répartition des
 scores du cercle (barres par tranche de 5 et courbe) ; « Couleurs : éléments » revient aux couleurs feu / eau / air / terre.
 
+Sous la carte, le **classement des relations** liste le top 10 et le bottom 5 (score global, couleur de la tranche) ;
+un clic ouvre la relation.
+
 Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
 plus justes.
 
