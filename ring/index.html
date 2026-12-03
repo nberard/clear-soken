@@ -275,15 +275,16 @@ function traits(a,b,dom){const ta=st(a.name).t,tb=st(b.name).t;if(!ta.length&&!t
   const sh=ta.filter(t=>tb.includes(t)),un=new Set([...ta,...tb]),oa=stats(a),ob=stats(b);
   const jac=un.size?sh.length/un.size:0,close=1-STATS.reduce((t,[k])=>t+Math.abs(oa[k]-ob[k]),0)/32,lvl=dom[2].reduce((t,k)=>t+(oa[k]+ob[k])/16,0)/dom[2].length;
   let bonus=0;for(const t of sh)bonus+=(TB[dom[0]]||{})[t]||0;
-  const comp=COMP.filter(([x,y])=>(ta.includes(x)&&tb.includes(y))||(ta.includes(y)&&tb.includes(x)));bonus+=comp.length*3;
+  const has=(l,a,b2)=>l.includes(a)&&!l.includes(b2),comp=COMP.filter(([x,y])=>(has(ta,x,y)&&has(tb,y,x))||(has(ta,y,x)&&has(tb,x,y)));bonus+=comp.length*3;
   if(dom[0]==="conf"&&(ta.includes("rancunier")||tb.includes("rancunier")))bonus-=5;if(dom[0]==="comm"&&ta.includes("timide")&&tb.includes("timide"))bonus-=4;
   if(dom[0]==="proj"&&ta.includes("chaotique")&&tb.includes("chaotique"))bonus-=6;
+  bonus=Math.max(-12,Math.min(12,bonus));
   return{v:Math.max(5,Math.min(100,20+80*(.35*jac+.35*close+.3*lvl)+bonus)),known:ta.length>0&&tb.length>0,sh,comp}}
 function relation(a,b){const as=astro(a,b),pr=profs(a,b),ea=ELEM[a.sign],eb=ELEM[b.sign];let tr0=null;
   const fam=String(b.rel).startsWith("famille");
   const doms=DOMS.filter(d=>!(fam&&d[0]==="amour")).map(d=>{const adj=((d[3][ea]||0)+(d[3][eb]||0))/2;const pc=d[0]==="comm"?(pr.sh.length?6:pr.mix?-6:0):d[0]==="fun"&&pr.sh.includes("TDAH")?6:0;
     const tr=traits(a,b,d);tr0=tr0||tr;const raw=.25*Math.max(0,Math.min(100,as.v+adj))+.25*Math.max(0,Math.min(100,pr.v+pc))+.5*tr.v;
-    const v=Math.round(Math.max(0,Math.min(100,50+(raw-50)*2)));return{k:d[0],l:d[1],v}});
+    const v=Math.round(Math.max(0,Math.min(100,50+(raw-50)*1.5)));return{k:d[0],l:d[1],v}});
   const g=Math.round(doms.reduce((t,d)=>t+d.v,0)/doms.length);return{g,doms,as,pr,tr:tr0}}
 const VERD=[[85,"Âmes jumelles"],[72,"Duo légendaire"],[60,"Belle alchimie"],[48,"Ça se travaille"],[35,"Montagnes russes"],[0,"Choc des planètes"]];
 function openRel(p){const me=people.find(x=>x.name==="Moi");if(!me||p.name==="Moi")return;sel=p;const r=relation(me,p);
