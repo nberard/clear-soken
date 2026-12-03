@@ -29,4 +29,20 @@ Un souvenir est relié à un perso par la colonne `personne`, ou si son prénom 
 toujours les types santé, traitement, substance, soin et la visibilité « sensible » (y compris la visibilité par défaut
 du type, comme dans l'onglet Aide de « Chronologie »).
 
+## Relation
+
+Quand « moi » est à côté d'un perso, un bouton « Relation avec … » (ou la touche R) affiche une note de
+compatibilité, façon site d'astrologie : un score global avec son verdict (de « Choc des planètes » à « Âmes
+jumelles »), des domaines (Amitié, Communication, Complicité, Confiance, Projets à deux, et Amour — le score de couple —
+seulement pour les contacts hors famille), le point fort, le point faible et le pourquoi. Chaque domaine pèse **astro 1/4, profils 1/4, traits 1/2** :
+
+- astro : éléments des signes (même élément, complémentaires feu/air et terre/eau, opposés…), ascendants à 30 %,
+  plus un petit bonus selon le domaine (l'air pour la communication, la terre pour la confiance…) ;
+- profils : profils en commun (affirmé compte double de supposé), bonus quand les deux sont neuroatypiques ;
+- traits : traits partagés, proximité des stats, niveau des deux sur les stats du domaine, traits complémentaires
+  (sociable / timide…) et quelques bonus par domaine (drôle, gamer, geek pour la complicité ; loyal pour la confiance…).
+
+Une info manquante (signe, profils ou traits vides) compte pour 50 : remplir sa propre fiche « Moi » rend les scores
+plus justes.
+
 Tester en local : `cd ring && python3 -m http.server 8000` puis http://localhost:8000.
