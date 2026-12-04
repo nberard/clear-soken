@@ -4,3 +4,4 @@ sites/*.caddy
 rapports/*
 !rapports/.gitkeep
 portal/
+villes/

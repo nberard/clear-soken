@@ -3,7 +3,7 @@ IMAGE  ?= ghcr.io/nberard/clear-soken
 TAG    ?= latest
 export TAG
 
-.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup ring-deploy ring-proxy ring-logs ring-backup centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
+.PHONY: dev-api dev-web test proxy deploy update build-local restart logs qr push health-deploy health-proxy health-logs health-takeout memoire-deploy memoire-proxy memoire-import memoire-traiter memoire-logs rapports-proxy rapports-nouveau-lien rapports-lien rapports-qr proxy-check portal-proxy portal-update ref-deploy ref-proxy ref-logs ref-backup ring-deploy ring-proxy ring-logs ring-backup cities-proxy centres centres-auto compte compte-roles compte-supprimer comptes compte-jeton admin-cle claude-jeton
 
 dev-api:          ## API Rust sur :8080
 	cd backend && cargo run
@@ -253,6 +253,16 @@ ring-proxy:       ## active https://$$RING_HOST (mot de passe RING_AUTH_USER / R
 	$(MAKE) proxy-check || { rm -f proxy/sites/ring.caddy; echo "-> config ring retirée, Caddy inchangé"; exit 1; }
 	$(MAKE) proxy
 
+# --- Villes Git (cartes des projets, scripts/git_city.py), voir README ---
+cities-proxy:     ## active https://$$CITIES_HOST (sert CITIES_DIR, mot de passe de health)
+	@grep -Eq '^HEALTH_AUTH_HASH=.?\$$2[aby]\$$' proxy/.env || { \
+	  echo "Ajoute HEALTH_AUTH_USER et HEALTH_AUTH_HASH dans proxy/.env (voir proxy/.env.example)"; exit 1; }
+	@d=$$(sed -n 's/^CITIES_DIR=//p' proxy/.env); \
+	  [ -n "$$d" ] || { echo "Ajoute CITIES_HOST et CITIES_DIR=/home/nico/villes dans proxy/.env"; exit 1; }; \
+	  mkdir -p "$$d"
+	cp proxy/sites/cities.caddy.example proxy/sites/cities.caddy
+	$(MAKE) proxy-check || { rm -f proxy/sites/cities.caddy; echo "-> config cities retirée, Caddy inchangé"; exit 1; }
+	$(MAKE) proxy
 
 # --- Secours : construire sur le PC et publier sur ghcr.io (d'habitude, GitHub Actions s'en charge) ---
 push:

@@ -365,6 +365,32 @@ Restaurer une version : ouvrir un fichier de `ring/backups/…/backups/` (`v-*.j
 de `assoc` et la coller dans Grimoire → Sauvegarde → « Importer le texte collé ». Tests : `cd ring && python3 -m
 unittest test_server`.
 
+## À côté : villes Git (`scripts/git_city.py`, perso)
+
+Chaque dépôt devient une ville : un fichier est un bâtiment, une ligne un étage, un dossier un quartier. La page
+montre l'évolution d'une itération (en général un `git pull`) : en vert les étages ajoutés, en rouge les démolis.
+Servi sur `https://cities.touplitoui.me`, avec **le même identifiant et mot de passe que health**
+(`HEALTH_AUTH_USER` / `HEALTH_AUTH_HASH`) : les pages montrent les noms de fichiers et les messages de commits, y
+compris ceux des dépôts privés.
+
+### Mise en place (une fois)
+
+1. **DNS** : enregistrement **A** `cities.touplitoui.me` vers l'IP du serveur.
+2. Dans `proxy/.env` : `CITIES_HOST=cities.touplitoui.me` et `CITIES_DIR=/home/nico/villes`.
+3. `git pull && make cities-proxy` : crée le dossier, vérifie la config, recharge Caddy.
+4. Copier le script à la racine du dossier des projets et indiquer où écrire les pages, par ex. dans `~/.bashrc` :
+   `cp scripts/git_city.py ~/dev/` puis `export GIT_CITY_DIR=/home/nico/villes`.
+
+| Commande (depuis `~/dev`) | Effet |
+|---|---|
+| `python3 git_city.py` | liste les dépôts trouvés |
+| `python3 git_city.py clear-soken` | ville du dernier pull (`HEAD@{1}` → `HEAD`) |
+| `python3 git_city.py clear-soken/ring` | seulement un dossier du dépôt |
+| `python3 git_city.py clear-soken 2207303 c7a8a45` | entre deux commits |
+| `python3 git_city.py --tous` | une ville par dépôt |
+
+Chaque génération met à jour `index.html`, la liste des villes. Rien à recharger : Caddy sert le dossier tel quel.
+
 ## Ma sortie (`/sortie/`)
 
 Préparer une sortie de clinique, d'une semaine thérapeutique à plusieurs mois, **avec l'équipe soignante** :
