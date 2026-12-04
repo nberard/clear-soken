@@ -1,0 +1,29 @@
+# --- Villes Git (cartes des projets générées par scripts/git_city.py) ---
+# Activé par : make cities-proxy (copie ce fichier en sites/cities.caddy)
+# Variables dans proxy/.env : CITIES_HOST, CITIES_DIR ; mot de passe partagé avec health
+#   (HEALTH_AUTH_USER / HEALTH_AUTH_HASH).
+# Les pages montrent noms de fichiers et messages de commits, y compris des dépôts privés : tout est sous mot de passe.
+{$CITIES_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Cache-Control "private, no-cache"
+	}
+	log {
+		output discard
+	}
+
+	basic_auth {
+		{$HEALTH_AUTH_USER} {$HEALTH_AUTH_HASH}
+	}
+
+	root * /srv/villes
+	# index.html (régénéré par git_city.py) liste les villes ; sinon liste du dossier
+	file_server browse {
+		hide .*
+	}
+}
