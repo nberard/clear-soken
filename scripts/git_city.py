@@ -8,6 +8,7 @@
   python3 git_city.py clear-soken/ring     seulement le quartier ring/
   python3 git_city.py clear-soken 2207303 c7a8a45
   python3 git_city.py --tous               une ville par dépôt
+  --sans-histoire                          sans l'animation depuis le 1er commit
   options : -o fichier.html
 
 Variables d'environnement (facultatives) :
@@ -72,8 +73,25 @@ def line_counts(repo, rev, prefix):
         out[path.decode("utf-8", "replace")[len(prefix):]] = n
     return out
 
-def build(repo, prefix, a, b):
+def history(repo, prefix, upto):
+    """Tous les commits (1er parent) jusqu'à upto : [(hash, sujet, {chemin: (ajouts, retraits)})]."""
+    args = ["log", "--reverse", "--first-parent", "-m", "--numstat", "--no-renames",
+            "--format=%x00%h %s", upto] + (["--", prefix] if prefix else [])
+    out = []
+    for rec in git(repo, *args).decode("utf-8", "replace").split("\0")[1:]:
+        lines = rec.strip("\n").split("\n")
+        h, _, subj = lines[0].partition(" ")
+        ch = {}
+        for row in lines[1:]:
+            parts = row.split("\t", 2)
+            if len(parts) == 3 and parts[0] != "-":
+                ch[parts[2][len(prefix):]] = (int(parts[0]), int(parts[1]))
+        out.append((h, subj, ch))
+    return out
+
+def build(repo, prefix, a, b, with_history=True):
     before, after = line_counts(repo, a, prefix), line_counts(repo, b, prefix)
+    hist = history(repo, prefix, b) if with_history else []
     stat = {}
     args = ["diff", "--numstat", "--no-renames", a, b] + (["--", prefix] if prefix else [])
     for row in git(repo, *args).decode().splitlines():
@@ -82,14 +100,16 @@ def build(repo, prefix, a, b):
             stat[path[len(prefix):]] = (int(add), int(rem))
     files = [{"p": p, "b": before.get(p, 0), "a": after.get(p, 0),
               "add": stat.get(p, (0, 0))[0], "rem": stat.get(p, (0, 0))[1]}
-             for p in sorted(set(before) | set(after))]
+             for p in sorted(set(before) | set(after) | {p for c in hist for p in c[2]})]
+    index = {f["p"]: i for i, f in enumerate(files)}
+    timeline = [[h, subj, [[index[p], ad, rm] for p, (ad, rm) in ch.items()]] for h, subj, ch in hist]
     log_args = ["log", "--format=%h %s", f"{a}..{b}"] + (["--", prefix] if prefix else [])
     name = os.path.basename(repo) + ("/" + prefix.rstrip("/") if prefix else "")
     return {"repo": name,
             "from": git(repo, "rev-parse", "--short", a).decode().strip(),
             "to": git(repo, "rev-parse", "--short", b).decode().strip(),
             "commits": git(repo, *log_args).decode().strip().splitlines(),
-            "files": files}
+            "files": files, "timeline": timeline}
 
 def render(data, out):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -99,7 +119,7 @@ def render(data, out):
     chg = sum(1 for f in data["files"] if f["add"] or f["rem"])
     write_index(os.path.dirname(os.path.abspath(out)))
     print(f"🏙️  {data['repo']}  {data['from']} → {data['to']}  "
-          f"{len(data['files'])} bâtiments, {chg} chantiers  →  {os.path.relpath(out)}")
+          f"{sum(1 for f in data['files'] if f['a'])} bâtiments, {chg} chantiers  →  {os.path.relpath(out)}")
 
 def write_index(folder):
     """index.html : la liste des villes du dossier, la plus récente en haut."""
@@ -118,7 +138,7 @@ def write_index(folder):
                 d = json.loads(m.group(1).replace("<\\/", "</"))
                 chg = [f for f in d["files"] if f["add"] or f["rem"]]
                 add, rem = sum(f["add"] for f in chg), sum(f["rem"] for f in chg)
-                info = (f'{d["from"]} → {d["to"]} · {len(d["files"])} bâtiments · {len(chg)} chantiers · '
+                info = (f'{d["from"]} → {d["to"]} · {sum(1 for f in d["files"] if f["a"])} bâtiments · {len(chg)} chantiers · '
                         f'<span class="g">+{add}</span> <span class="r">−{rem}</span>')
             except (ValueError, KeyError):
                 pass
@@ -141,11 +161,11 @@ b{font-size:15px}small{float:right;color:#8a93a6;font-size:12px}span{display:blo
 .g{display:inline;color:#3ecf6e}.r{display:inline;color:#ff5d5d}</style></head>
 <body><h1>🏙️ Villes Git</h1><!--ITEMS--></body></html>"""
 
-def city(target, a=None, b=None, out=None):
+def city(target, a=None, b=None, out=None, with_history=True):
     repo, prefix = resolve(target)
     if not (a and b):
         a, b = default_range(repo)
-    data = build(repo, prefix, a, b)
+    data = build(repo, prefix, a, b, with_history)
     slug = data["repo"].replace("/", "-")
     render(data, out or os.path.join(OUT_DIR, f"{slug}.html"))
 
@@ -155,12 +175,13 @@ def main():
     ap.add_argument("avant", nargs="?", help="commit de départ (défaut HEAD@{1})")
     ap.add_argument("apres", nargs="?", help="commit d'arrivée (défaut HEAD)")
     ap.add_argument("-o", "--out", help="fichier HTML de sortie")
+    ap.add_argument("--sans-histoire", action="store_true", help="pas d'animation depuis le 1er commit (pages plus légères)")
     ap.add_argument("--tous", action="store_true", help="une ville par dépôt du dossier")
     args = ap.parse_args()
     if args.tous:
         for r in find_repos(REPOS):
             try:
-                city(r)
+                city(r, with_history=not args.sans_histoire)
             except SystemExit as e:
                 print(f"⚠️  {r} : {e}")
         return
@@ -173,7 +194,7 @@ def main():
         return
     if bool(args.avant) != bool(args.apres):
         sys.exit("Donne les deux commits <avant> <après>, ou aucun")
-    city(args.dossier, args.avant, args.apres, args.out)
+    city(args.dossier, args.avant, args.apres, args.out, not args.sans_histoire)
 
 TEMPLATE = r'''
 <!DOCTYPE html>
@@ -201,6 +222,14 @@ canvas{display:block;width:100%;height:100%}
 #info{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(24,28,37,.95);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:none}
 #info .p{font-weight:600;word-break:break-all;font-size:13px}
 #hint{position:absolute;top:6px;right:8px;color:var(--mut);font-size:11px;pointer-events:none}
+.play{display:none;align-items:center;gap:8px;padding:2px 12px 8px}
+.play.on{display:flex}
+.play button{background:var(--add);color:#0b0e14;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;font-size:13px;white-space:nowrap}
+.play button.sec{background:var(--panel);color:var(--txt);border:1px solid var(--line);font-weight:500}
+.play select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 4px;font:inherit;font-size:12px}
+.play input{flex:1;accent-color:var(--add)}
+#tl{position:absolute;top:34px;left:8px;right:8px;font-size:12px;color:var(--txt);pointer-events:none;display:none;text-shadow:0 1px 3px #000}
+#tl b{color:var(--add)}#tl .m{color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #reset{position:absolute;top:6px;left:8px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:6px;font-size:11px;padding:3px 7px}
 .legend{display:flex;gap:12px;padding:8px 12px;color:var(--mut);font-size:12px;flex-wrap:wrap}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
@@ -225,7 +254,13 @@ h2{font-size:14px;margin:8px 0 6px}
   <div class="seg" id="scale"><button data-v="sqrt" class="on">Hauteur √</button><button data-v="lin">Linéaire</button></div>
   <div class="seg" id="focus"><button data-v="all" class="on">Tout</button><button data-v="chg">Modifiés</button></div>
 </div>
-<div id="wrap"><canvas id="cv"></canvas><button id="reset">Recentrer</button><div id="hint">glisser · pincer · toucher</div><div id="info"></div></div>
+<div class="play" id="play">
+  <button id="pbtn">▶ Construire</button>
+  <select id="speed" aria-label="Vitesse"><option value="1000">1 s</option><option value="500" selected>0,5 s</option><option value="200">0,2 s</option><option value="60">turbo</option></select>
+  <input type="range" id="scrub" min="0" value="0" aria-label="Commit">
+  <button class="sec" id="pexit" style="display:none">↺</button>
+</div>
+<div id="wrap"><canvas id="cv"></canvas><button id="reset">Recentrer</button><div id="hint">glisser · pincer · toucher</div><div id="tl"></div><div id="info"></div></div>
 <div class="legend">
   <span><i class="sw" style="background:#9aa3b5"></i>étages conservés</span>
   <span><i class="sw" style="background:var(--add)"></i>étages ajoutés</span>
@@ -277,11 +312,32 @@ function place(n, ox, oy) {
   for (const it of n.items) {
     const x = ox + PAD + it.x, y = oy + PAD + it.y;
     if (it.k === 'd') place(it.o, x, y);
-    else buildings.push({ f: it.o, x: x + 0.15, y: y + 0.15, w: 0.7, d: 0.7, n });
+    else buildings.push({ f: it.o, i: DATA.files.indexOf(it.o), x: x + 0.15, y: y + 0.15, w: 0.7, d: 0.7, n });
   }
 }
 const root = tree(DATA.files); pack(root, 0); place(root, 0, 0);
-const maxLines = Math.max(1, ...DATA.files.map(f => Math.max(f.a, f.b)));
+/* ---------- chronologie : construction commit par commit ---------- */
+const TLD = DATA.timeline || [];
+const TL = { on: false, k: -1, counts: new Int32Array(DATA.files.length), last: new Map(), timer: null };
+let peak = 0;
+{ const c = new Int32Array(DATA.files.length);
+  for (const [, , ch] of TLD) for (const [i, ad, rm] of ch) { c[i] += ad - rm; if (c[i] > peak) peak = c[i]; } }
+function tlGoto(k) {                     // état de la ville juste après le commit k
+  TL.counts.fill(0);
+  for (let j = 0; j <= k; j++) for (const [i, ad, rm] of TLD[j][2]) TL.counts[i] = Math.max(0, TL.counts[i] + ad - rm);
+  TL.k = k; TL.last = new Map((TLD[k] ? TLD[k][2] : []).map(([i, ad, rm]) => [i, [ad, rm]]));
+}
+function tlStep() {
+  const k = TL.k + 1; if (k >= TLD.length) return false;
+  for (const [i, ad, rm] of TLD[k][2]) TL.counts[i] = Math.max(0, TL.counts[i] + ad - rm);
+  TL.k = k; TL.last = new Map(TLD[k][2].map(([i, ad, rm]) => [i, [ad, rm]])); return true;
+}
+function cur(b) {
+  if (!TL.on) return b.f;
+  const n = TL.counts[b.i], [ad, rm] = TL.last.get(b.i) || [0, 0];
+  return { p: b.f.p, a: n, b: Math.max(0, n - ad + rm), add: ad, rem: rm };
+}
+const maxLines = Math.max(1, peak, ...DATA.files.map(f => Math.max(f.a, f.b)));
 const hue = p => { let h = 0; for (const c of p) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
 /* ---------- rendu isométrique ---------- */
@@ -318,7 +374,7 @@ function box(b, z0, z1, rgb, alpha = 1, outline) {
   ctx.globalAlpha = 1;
 }
 function floorsLines(b, z0, z1) {                   // traits d'étages quand on zoome
-  const px = (z1 - z0) * view.s; const n = b.f[opt.state];
+  const px = (z1 - z0) * view.s; const n = cur(b)[st()];
   if (n < 2 || px / n < 3.5) return;
   ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1;
   for (let i = 1; i < n; i++) {
@@ -328,6 +384,7 @@ function floorsLines(b, z0, z1) {                   // traits d'étages quand on
   }
 }
 const changed = f => f.add || f.rem || f.a !== f.b;
+const st = () => TL.on ? 'a' : opt.state;
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.lineWidth = 1;
   // sols des quartiers (les plus profonds par-dessus)
@@ -339,10 +396,10 @@ function draw() {
   // bâtiments du fond vers l'avant
   const order = buildings.slice().sort((p, q) => (p.x + p.y) - (q.x + q.y));
   for (const b of order) {
-    const f = b.f, dim = opt.focus === 'chg' && !changed(f);
+    const f = cur(b), dim = opt.focus === 'chg' && !changed(f);
     const base = [154, 163, 181], green = [62, 207, 110], red = [255, 93, 93];
     const a = dim ? .18 : 1, out = sel === b ? '#fff' : null;
-    if (opt.state === 'b') {
+    if (st() === 'b') {
       const kept = f.b - f.rem;
       box(b, 0, H(kept), base, a, out);
       box(b, H(kept), H(f.b), red, a * (f.a === 0 ? .55 : .85), out);
@@ -355,7 +412,7 @@ function draw() {
       if (f.a === 0 && f.b > 0) box(b, 0, H(f.b), red, dim ? .08 : .22, 'rgba(255,93,93,.8)');
       floorsLines(b, 0, H(f.a));
     }
-    if (f.b === 0 && f.a > 0 && opt.state === 'a' && !dim) {   // permis de construire : nouveau fichier
+    if (f.b === 0 && f.a > 0 && st() === 'a' && !dim) {   // permis de construire : nouveau fichier
       const [px, py] = iso(b.x + b.w / 2, b.y + b.d / 2, H(f.a)); ctx.fillStyle = '#3ecf6e';
       ctx.beginPath(); ctx.arc(px, py - 5, 2.6, 0, 7); ctx.fill();
     }
@@ -377,7 +434,8 @@ function draw() {
 function hit(mx, my) {
   const order = buildings.slice().sort((p, q) => (q.x + q.y) - (p.x + p.y));
   for (const b of order) {
-    const z = H(Math.max(b.f[opt.state], opt.state === 'a' && b.f.a === 0 ? b.f.b : 0));
+    const f = cur(b), z = H(Math.max(f[st()], st() === 'a' && f.a === 0 ? f.b : 0));
+    if (z <= 0) continue;
     const pts = [iso(b.x, b.y, z), iso(b.x + b.w, b.y, z), iso(b.x + b.w, b.y, 0), iso(b.x + b.w, b.y + b.d, 0), iso(b.x, b.y + b.d, 0), iso(b.x, b.y + b.d, z)];
     ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -388,9 +446,10 @@ function hit(mx, my) {
 function showInfo(b) {
   sel = b; const el = $('#info');
   if (!b) { el.style.display = 'none'; draw(); return; }
-  const f = b.f, delta = f.a - f.b;
+  const f = cur(b), delta = f.a - f.b;
   const status = f.b === 0 ? '🏗️ nouveau bâtiment' : f.a === 0 ? '💥 démoli' : changed(f) ? '🔧 en travaux' : 'inchangé';
-  el.innerHTML = `<div class="p">${esc(f.p)}</div>${status} · quartier <b>${b.n.path || '/'}</b><br>
+  const where = TL.on ? `au commit <b>${esc(TLD[TL.k][0])}</b> · ` : '';
+  el.innerHTML = `<div class="p">${esc(f.p)}</div>${where}${status} · quartier <b>${b.n.path || '/'}</b><br>
   ${f.b} → <b>${f.a}</b> étages <span style="color:${delta >= 0 ? 'var(--add)' : 'var(--rem)'}">(${delta >= 0 ? '+' : ''}${delta})</span>
   · <span style="color:var(--add)">+${f.add}</span> <span style="color:var(--rem)">−${f.rem}</span>`;
   el.style.display = 'block'; draw();
@@ -419,7 +478,7 @@ function zoomAt(cx, cy, k) {
 }
 function focusOn(b) {
   const r = wrap.getBoundingClientRect(); view.s = Math.max(view.s, 45);
-  view.tx = 0; view.ty = 0; const [px, py] = iso(b.x + .35, b.y + .35, H(b.f.a) / 2);
+  view.tx = 0; view.ty = 0; const [px, py] = iso(b.x + .35, b.y + .35, H(cur(b).a) / 2);
   view.tx = r.width / 2 - px; view.ty = r.height / 2 - py; showInfo(b);
   wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -433,13 +492,31 @@ const chg = DATA.files.filter(changed).sort((p, q) => (q.add + q.rem) - (p.add +
 const tot = chg.reduce((s, f) => [s[0] + f.add, s[1] + f.rem], [0, 0]);
 $('#title').textContent = `🏙️ ${DATA.repo}`;
 $('#range').innerHTML = `itération <b>${DATA.from}</b> → <b>${DATA.to}</b> · ${DATA.commits.length} commits`;
-$('#stats').innerHTML = `<span class="chip">${buildings.length} bâtiments</span><span class="chip">${districts.length - 1} quartiers</span>
+$('#stats').innerHTML = `<span class="chip">${DATA.files.filter(f => f.a > 0).length} bâtiments</span><span class="chip">${districts.length - 1} quartiers</span>
 <span class="chip">${chg.length} chantiers</span><span class="chip"><span class="g">+${tot[0]}</span> / <span class="r">−${tot[1]}</span> étages</span>`;
 $('#list').innerHTML = chg.map((f, i) => `<div class="row" data-i="${DATA.files.indexOf(f)}"><span class="n">${esc(f.p)}
 ${f.b === 0 ? ' <span class="tag">neuf</span>' : f.a === 0 ? ' <span class="tag del">démoli</span>' : ''}</span>
 <span class="d">${f.b}→${f.a} <span style="color:var(--add)">+${f.add}</span> <span style="color:var(--rem)">−${f.rem}</span></span></div>`).join('');
 $('#list').onclick = e => { const r = e.target.closest('.row'); if (r) focusOn(buildings.find(b => b.f === DATA.files[+r.dataset.i])); };
 $('#commits').innerHTML = DATA.commits.map(c => `<li>${c.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`).join('');
+const pbtn = $('#pbtn'), scrub = $('#scrub'), pexit = $('#pexit'), tlEl = $('#tl');
+function tlShow() {
+  const c = TLD[TL.k]; scrub.value = TL.k;
+  tlEl.style.display = 'block';
+  tlEl.innerHTML = `commit <b>${TL.k + 1}</b> / ${TLD.length} · ${esc(c[0])} · ${c[2].length} fichier(s)<span class="m">${esc(c[1])}</span>`;
+  if (sel) showInfo(sel); else draw();
+}
+function tlStop() { clearInterval(TL.timer); TL.timer = null; pbtn.textContent = TL.k >= TLD.length - 1 ? '▶ Rejouer' : '▶ Reprendre'; }
+function tlPlay() {
+  if (!TL.on || TL.k >= TLD.length - 1) { TL.on = true; tlGoto(0); }
+  pexit.style.display = ''; pbtn.textContent = '❚❚ Pause'; tlShow();
+  TL.timer = setInterval(() => { if (tlStep()) tlShow(); else tlStop(); }, +$('#speed').value);
+}
+pbtn.onclick = () => TL.timer ? tlStop() : tlPlay();
+$('#speed').onchange = () => { if (TL.timer) { tlStop(); tlPlay(); } };
+scrub.oninput = () => { if (TL.timer) tlStop(); TL.on = true; pexit.style.display = ''; tlGoto(+scrub.value); tlShow(); };
+pexit.onclick = () => { tlStop(); TL.on = false; tlEl.style.display = 'none'; pexit.style.display = 'none'; pbtn.textContent = '▶ Construire'; showInfo(null); };
+if (TLD.length > 1) { $('#play').classList.add('on'); scrub.max = TLD.length - 1; }
 addEventListener('resize', fit); fit();
 </script>
 </body>

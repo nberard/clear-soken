@@ -388,8 +388,9 @@ compris ceux des dépôts privés.
 | `python3 git_city.py clear-soken/ring` | seulement un dossier du dépôt |
 | `python3 git_city.py clear-soken 2207303 c7a8a45` | entre deux commits |
 | `python3 git_city.py --tous` | une ville par dépôt |
+| `… --sans-histoire` | sans l'animation de construction (pages plus légères) |
 
-Chaque génération met à jour `index.html`, la liste des villes. Rien à recharger : Caddy sert le dossier tel quel.
+Le bouton **▶ Construire** rejoue la construction depuis le premier commit (un commit toutes les 0,5 s, réglable, avec un curseur pour avancer ou reculer). Chaque génération met à jour `index.html`, la liste des villes. Rien à recharger : Caddy sert le dossier tel quel.
 
 ## Ma sortie (`/sortie/`)
 
